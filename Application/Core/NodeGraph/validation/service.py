@@ -18,7 +18,7 @@ from collections import OrderedDict
 from datetime import datetime
 
 from .checks import extract_graph_data, static_check_graph
-from .dry_run import DEFAULT_DT, DEFAULT_FRAMES, run_dry_run
+from .dry_run import DEFAULT_DT, DEFAULT_FRAMES, _timebase_block, run_dry_run
 
 _MAX_REPORTS = 5
 
@@ -42,9 +42,10 @@ def _graph_meta(graph_data: dict) -> dict:
 
 
 def _default_options(options: dict | None) -> dict:
-    opts = {"frames": DEFAULT_FRAMES, "dt": DEFAULT_DT, "seed": 0, "verbose": True}
+    opts = {"frames": DEFAULT_FRAMES, "dt": DEFAULT_DT, "seed": 0, "verbose": True,
+            "realtime": False, "allow_long": False}
     if options:
-        for key in ("frames", "dt", "seed", "verbose"):
+        for key in ("frames", "dt", "seed", "verbose", "realtime", "allow_long"):
             value = options.get(key)
             if value is not None:
                 opts[key] = value
@@ -61,6 +62,8 @@ def _default_options(options: dict | None) -> dict:
     except (TypeError, ValueError):
         opts["dt"] = DEFAULT_DT
     opts["verbose"] = bool(opts["verbose"])
+    opts["realtime"] = bool(opts["realtime"])
+    opts["allow_long"] = bool(opts["allow_long"])
     return opts
 
 
@@ -119,6 +122,8 @@ def run_validation(
             frames=opts["frames"],
             dt=opts["dt"],
             seed=opts["seed"],
+            realtime=opts["realtime"],
+            allow_long=opts["allow_long"],
             progress_cb=_prog,
             cancel_event=cancel_event,
         )
@@ -132,6 +137,7 @@ def run_validation(
             "cancelled": bool(dr.get("cancelled", False)),
             "exit_game_frame": dr.get("exit_game_frame"),
             "killed_sessions": list(dr.get("killed_sessions") or []),
+            "timebase": dr.get("timebase") or {},
             "log": list(dr.get("log") or []),
         }
         if runtime["cancelled"]:
@@ -150,6 +156,8 @@ def run_validation(
             "dt": round(opts["dt"], 6),
             "seed": opts["seed"],
             "verbose": opts["verbose"],
+            "realtime": opts["realtime"],
+            "allow_long": opts["allow_long"],
         },
         "graph": _graph_meta(graph_data),
         "static": {
@@ -157,6 +165,10 @@ def run_validation(
             "warnings": static_warnings,
         },
         "runtime": runtime,
+        "timebase": runtime.get("timebase") or _timebase_block(
+            "realtime" if opts["realtime"] else "fake",
+            opts["dt"], 0, 0.0, opts["seed"], None,
+        ),
         "counts": {
             "errors": len(static_errors) + len(runtime.get("errors") or []),
             "warnings": len(static_warnings),

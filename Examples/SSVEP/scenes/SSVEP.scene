@@ -1,0 +1,1885 @@
+{
+  "version": "0.1.0",
+  "scene": {
+    "name": "SSVEP",
+    "game_type": "2d",
+    "ambient_color": [
+      0.5,
+      0.5,
+      0.5
+    ],
+    "lighting_fallback": true,
+    "entities": {
+      "1": {
+        "name": "Cue9Hz",
+        "components": {
+          "Transform": {
+            "position_x": -3.0,
+            "position_y": 0.0,
+            "position_z": -0.0,
+            "rotation_x": 0,
+            "rotation_y": 0,
+            "rotation_z": 0,
+            "scale_x": 2.0,
+            "scale_y": 0.5,
+            "scale_z": 2.0,
+            "local_pos_x": -3.0,
+            "local_pos_y": 0.0,
+            "local_pos_z": -0.0,
+            "local_rot_x": 0,
+            "local_rot_y": 0,
+            "local_rot_z": 0,
+            "local_scl_x": 2.0,
+            "local_scl_y": 0.5,
+            "local_scl_z": 2.0
+          },
+          "MeshRenderer": {
+            "mesh_id": 3,
+            "material_id": 1,
+            "visible": false,
+            "material_path": "builtin://Default"
+          }
+        }
+      },
+      "2": {
+        "name": "Cue11Hz",
+        "components": {
+          "Transform": {
+            "position_x": 3.0,
+            "position_y": 0.0,
+            "position_z": -0.0,
+            "rotation_x": 0,
+            "rotation_y": 0,
+            "rotation_z": 0,
+            "scale_x": 2.0,
+            "scale_y": 0.5,
+            "scale_z": 2.0,
+            "local_pos_x": 3.0,
+            "local_pos_y": 0.0,
+            "local_pos_z": -0.0,
+            "local_rot_x": 0,
+            "local_rot_y": 0,
+            "local_rot_z": 0,
+            "local_scl_x": 2.0,
+            "local_scl_y": 0.5,
+            "local_scl_z": 2.0
+          },
+          "MeshRenderer": {
+            "mesh_id": 3,
+            "material_id": 1,
+            "visible": false,
+            "material_path": "builtin://Default"
+          }
+        }
+      }
+    },
+    "main_camera_entity_id": null,
+    "next_eid": 3,
+    "node_graph": {
+      "version": "0.1.0",
+      "nodes": {
+        "320": {
+          "id": 320,
+          "node_type": "OnGameStart",
+          "pos": [
+            0.0,
+            0.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec": 321
+          },
+          "description": "When the game begins",
+          "alias": "start"
+        },
+        "322": {
+          "id": 322,
+          "node_type": "OnFrameUpdate",
+          "pos": [
+            0.0,
+            260.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec": 323,
+            "delta": 324
+          },
+          "description": "Every frame",
+          "alias": "frame"
+        },
+        "325": {
+          "id": 325,
+          "node_type": "OnGameStop",
+          "pos": [
+            0.0,
+            1820.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec": 326
+          },
+          "description": "When the game ends",
+          "alias": "stop"
+        },
+        "326": {
+          "node_type": "Constant",
+          "pos": [
+            0.0,
+            -240.0
+          ],
+          "props": {
+            "value": 1.0
+          },
+          "pin_ids": {
+            "Result": 327
+          },
+          "alias": "one",
+          "description": "Numeric 1 (step / visible=true)."
+        },
+        "327": {
+          "node_type": "Constant",
+          "pos": [
+            220.0,
+            -240.0
+          ],
+          "props": {
+            "value": 0.0
+          },
+          "pin_ids": {
+            "Result": 328
+          },
+          "alias": "zero",
+          "description": "Numeric 0 (visible=false)."
+        },
+        "328": {
+          "node_type": "Constant",
+          "pos": [
+            440.0,
+            -240.0
+          ],
+          "props": {
+            "value": 10.0
+          },
+          "pin_ids": {
+            "Result": 329
+          },
+          "alias": "ten",
+          "description": "Trial count = 10."
+        },
+        "329": {
+          "node_type": "Constant",
+          "pos": [
+            660.0,
+            -240.0
+          ],
+          "props": {
+            "value": -0.0555555556
+          },
+          "pin_ids": {
+            "Result": 330
+          },
+          "alias": "half9",
+          "description": "Half period of 9 Hz as a negative timer value (-1/18 s)."
+        },
+        "330": {
+          "node_type": "Constant",
+          "pos": [
+            880.0,
+            -240.0
+          ],
+          "props": {
+            "value": -0.0454545455
+          },
+          "pin_ids": {
+            "Result": 331
+          },
+          "alias": "half11",
+          "description": "Half period of 11 Hz as a negative timer value (-1/22 s)."
+        },
+        "331": {
+          "node_type": "VarSet",
+          "pos": [
+            220.0,
+            0.0
+          ],
+          "props": {
+            "mode": "manual",
+            "var_name": "trial",
+            "value": 0
+          },
+          "pin_ids": {
+            "exec_in": 332,
+            "Name": 333,
+            "Value": 334,
+            "exec_out": 335
+          },
+          "alias": "init_trial",
+          "description": "Trial counter starts at 0; first trial becomes 1."
+        },
+        "332": {
+          "node_type": "VarSet",
+          "pos": [
+            440.0,
+            0.0
+          ],
+          "props": {
+            "mode": "manual",
+            "var_name": "stim",
+            "value": 0
+          },
+          "pin_ids": {
+            "exec_in": 336,
+            "Name": 337,
+            "Value": 338,
+            "exec_out": 339
+          },
+          "alias": "init_stim",
+          "description": "Stimulation gate off during the 5 s pre-wait."
+        },
+        "333": {
+          "node_type": "VarSet",
+          "pos": [
+            660.0,
+            0.0
+          ],
+          "props": {
+            "mode": "manual",
+            "var_name": "vis9",
+            "value": 1
+          },
+          "pin_ids": {
+            "exec_in": 340,
+            "Name": 341,
+            "Value": 342,
+            "exec_out": 343
+          },
+          "alias": "init_vis9",
+          "description": "9 Hz square starts high."
+        },
+        "334": {
+          "node_type": "VarSet",
+          "pos": [
+            880.0,
+            0.0
+          ],
+          "props": {
+            "mode": "manual",
+            "var_name": "vis11",
+            "value": 1
+          },
+          "pin_ids": {
+            "exec_in": 344,
+            "Name": 345,
+            "Value": 346,
+            "exec_out": 347
+          },
+          "alias": "init_vis11",
+          "description": "11 Hz square starts high."
+        },
+        "335": {
+          "node_type": "EntityGet",
+          "pos": [
+            1540.0,
+            0.0
+          ],
+          "props": {
+            "entity_name": "Cue9Hz"
+          },
+          "pin_ids": {
+            "exec_in": 348,
+            "exec_out": 349,
+            "Name": 350,
+            "Entity": 351
+          },
+          "alias": "get9_init",
+          "description": "Resolve the 9 Hz cue entity."
+        },
+        "336": {
+          "node_type": "EntitySetRenderVisible",
+          "pos": [
+            1760.0,
+            0.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec_in": 352,
+            "EntityID": 353,
+            "Visible": 354,
+            "exec_out": 355
+          },
+          "alias": "hide9_init",
+          "description": "Hide 9 Hz cue at game start."
+        },
+        "337": {
+          "node_type": "EntityGet",
+          "pos": [
+            1980.0,
+            0.0
+          ],
+          "props": {
+            "entity_name": "Cue11Hz"
+          },
+          "pin_ids": {
+            "exec_in": 356,
+            "exec_out": 357,
+            "Name": 358,
+            "Entity": 359
+          },
+          "alias": "get11_init",
+          "description": "Resolve the 11 Hz cue entity."
+        },
+        "338": {
+          "node_type": "EntitySetRenderVisible",
+          "pos": [
+            2200.0,
+            0.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec_in": 360,
+            "EntityID": 361,
+            "Visible": 362,
+            "exec_out": 363
+          },
+          "alias": "hide11_init",
+          "description": "Hide 11 Hz cue at game start."
+        },
+        "339": {
+          "node_type": "SetTimer",
+          "pos": [
+            2420.0,
+            0.0
+          ],
+          "props": {
+            "operate": "set_time",
+            "mode": "manual",
+            "timer_name": "phase",
+            "value": -5.0,
+            "create_if_missing": true
+          },
+          "pin_ids": {
+            "exec_in": 364,
+            "exec_out": 365,
+            "Value": 366
+          },
+          "alias": "arm_phase_init",
+          "description": "Phase clock starts at -5 s: 5 s pre-stimulus wait."
+        },
+        "340": {
+          "node_type": "SetTimer",
+          "pos": [
+            2640.0,
+            0.0
+          ],
+          "props": {
+            "operate": "set_time",
+            "mode": "pin",
+            "timer_name": "f9",
+            "create_if_missing": true
+          },
+          "pin_ids": {
+            "exec_in": 367,
+            "exec_out": 368,
+            "Value": 369
+          },
+          "alias": "arm_f9_init",
+          "description": "Create the 9 Hz half-period timer."
+        },
+        "341": {
+          "node_type": "SetTimer",
+          "pos": [
+            2860.0,
+            0.0
+          ],
+          "props": {
+            "operate": "set_time",
+            "mode": "pin",
+            "timer_name": "f11",
+            "create_if_missing": true
+          },
+          "pin_ids": {
+            "exec_in": 370,
+            "exec_out": 371,
+            "Value": 372
+          },
+          "alias": "arm_f11_init",
+          "description": "Create the 11 Hz half-period timer."
+        },
+        "342": {
+          "node_type": "Sequence",
+          "pos": [
+            220.0,
+            260.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec_in": 373,
+            "out_0": 374,
+            "out_1": 375,
+            "out_2": 376,
+            "out_3": 377,
+            "out_4": 378
+          },
+          "alias": "seq",
+          "description": "Per-frame fan-out: phase triggers + two flicker triggers."
+        },
+        "343": {
+          "node_type": "TimeTrigger",
+          "pos": [
+            440.0,
+            260.0
+          ],
+          "props": {
+            "mode": "manual",
+            "time": 0,
+            "timer": "phase"
+          },
+          "pin_ids": {
+            "exec_in": 379,
+            "Time": 380,
+            "Elapsed": 381,
+            "out_0": 382,
+            "out_1": 383,
+            "out_2": 384,
+            "out_3": 385,
+            "out_4": 386,
+            "out_5": 387,
+            "out_6": 388,
+            "out_7": 389
+          },
+          "alias": "tt_start",
+          "description": "Phase 0 s: start a stimulation trial."
+        },
+        "344": {
+          "node_type": "TimeTrigger",
+          "pos": [
+            660.0,
+            260.0
+          ],
+          "props": {
+            "mode": "manual",
+            "time": 3,
+            "timer": "phase"
+          },
+          "pin_ids": {
+            "exec_in": 390,
+            "Time": 391,
+            "Elapsed": 392,
+            "out_0": 393,
+            "out_1": 394,
+            "out_2": 395,
+            "out_3": 396,
+            "out_4": 397,
+            "out_5": 398,
+            "out_6": 399,
+            "out_7": 400
+          },
+          "alias": "tt_mid",
+          "description": "Phase 3 s: end stimulation, start 1 s rest."
+        },
+        "345": {
+          "node_type": "TimeTrigger",
+          "pos": [
+            880.0,
+            260.0
+          ],
+          "props": {
+            "mode": "manual",
+            "time": 4,
+            "timer": "phase"
+          },
+          "pin_ids": {
+            "exec_in": 401,
+            "Time": 402,
+            "Elapsed": 403,
+            "out_0": 404,
+            "out_1": 405,
+            "out_2": 406,
+            "out_3": 407,
+            "out_4": 408,
+            "out_5": 409,
+            "out_6": 410,
+            "out_7": 411
+          },
+          "alias": "tt_end",
+          "description": "Phase 4 s: end trial; rewind unless 10 trials are done."
+        },
+        "346": {
+          "node_type": "TimeTrigger",
+          "pos": [
+            1100.0,
+            260.0
+          ],
+          "props": {
+            "mode": "manual",
+            "time": 0,
+            "timer": "f9"
+          },
+          "pin_ids": {
+            "exec_in": 412,
+            "Time": 413,
+            "Elapsed": 414,
+            "out_0": 415,
+            "out_1": 416,
+            "out_2": 417,
+            "out_3": 418,
+            "out_4": 419,
+            "out_5": 420,
+            "out_6": 421,
+            "out_7": 422
+          },
+          "alias": "tt9",
+          "description": "9 Hz half-period edge: toggle the left square."
+        },
+        "347": {
+          "node_type": "TimeTrigger",
+          "pos": [
+            1320.0,
+            260.0
+          ],
+          "props": {
+            "mode": "manual",
+            "time": 0,
+            "timer": "f11"
+          },
+          "pin_ids": {
+            "exec_in": 423,
+            "Time": 424,
+            "Elapsed": 425,
+            "out_0": 426,
+            "out_1": 427,
+            "out_2": 428,
+            "out_3": 429,
+            "out_4": 430,
+            "out_5": 431,
+            "out_6": 432,
+            "out_7": 433
+          },
+          "alias": "tt11",
+          "description": "11 Hz half-period edge: toggle the right square."
+        },
+        "348": {
+          "node_type": "VarGet",
+          "pos": [
+            0.0,
+            520.0
+          ],
+          "props": {
+            "var_name": "trial"
+          },
+          "pin_ids": {
+            "exec_in": 434,
+            "Name": 435,
+            "exec_out": 436,
+            "Value": 437
+          },
+          "alias": "read_trial",
+          "description": "Current trial index."
+        },
+        "349": {
+          "node_type": "ScalarMath",
+          "pos": [
+            220.0,
+            520.0
+          ],
+          "props": {
+            "operation": "sum"
+          },
+          "pin_ids": {
+            "In_0": 438,
+            "In_1": 439,
+            "In_2": 440,
+            "In_3": 441,
+            "In_4": 442,
+            "In_5": 443,
+            "In_6": 444,
+            "In_7": 445,
+            "Result": 446
+          },
+          "alias": "inc_trial",
+          "description": "trial + 1."
+        },
+        "350": {
+          "node_type": "VarSet",
+          "pos": [
+            440.0,
+            520.0
+          ],
+          "props": {
+            "mode": "pin",
+            "var_name": "trial"
+          },
+          "pin_ids": {
+            "exec_in": 447,
+            "Name": 448,
+            "Value": 449,
+            "exec_out": 450
+          },
+          "alias": "set_trial",
+          "description": "Store the new trial index."
+        },
+        "351": {
+          "node_type": "VarSet",
+          "pos": [
+            660.0,
+            520.0
+          ],
+          "props": {
+            "mode": "manual",
+            "var_name": "stim",
+            "value": 1
+          },
+          "pin_ids": {
+            "exec_in": 451,
+            "Name": 452,
+            "Value": 453,
+            "exec_out": 454
+          },
+          "alias": "stim_on",
+          "description": "Open the stimulation gate."
+        },
+        "352": {
+          "node_type": "EntityGet",
+          "pos": [
+            880.0,
+            520.0
+          ],
+          "props": {
+            "entity_name": "Cue9Hz"
+          },
+          "pin_ids": {
+            "exec_in": 455,
+            "exec_out": 456,
+            "Name": 457,
+            "Entity": 458
+          },
+          "alias": "get9_show",
+          "description": "Resolve the 9 Hz cue at trial onset."
+        },
+        "353": {
+          "node_type": "EntitySetRenderVisible",
+          "pos": [
+            1100.0,
+            520.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec_in": 459,
+            "EntityID": 460,
+            "Visible": 461,
+            "exec_out": 462
+          },
+          "alias": "show9",
+          "description": "Show the 9 Hz cue at trial onset."
+        },
+        "354": {
+          "node_type": "EntityGet",
+          "pos": [
+            1320.0,
+            520.0
+          ],
+          "props": {
+            "entity_name": "Cue11Hz"
+          },
+          "pin_ids": {
+            "exec_in": 463,
+            "exec_out": 464,
+            "Name": 465,
+            "Entity": 466
+          },
+          "alias": "get11_show",
+          "description": "Resolve the 11 Hz cue at trial onset."
+        },
+        "355": {
+          "node_type": "EntitySetRenderVisible",
+          "pos": [
+            1540.0,
+            520.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec_in": 467,
+            "EntityID": 468,
+            "Visible": 469,
+            "exec_out": 470
+          },
+          "alias": "show11",
+          "description": "Show the 11 Hz cue at trial onset."
+        },
+        "356": {
+          "node_type": "VarSet",
+          "pos": [
+            1760.0,
+            520.0
+          ],
+          "props": {
+            "mode": "manual",
+            "var_name": "vis9",
+            "value": 1
+          },
+          "pin_ids": {
+            "exec_in": 471,
+            "Name": 472,
+            "Value": 473,
+            "exec_out": 474
+          },
+          "alias": "vis9_reset",
+          "description": "Reset the 9 Hz square to its high phase."
+        },
+        "357": {
+          "node_type": "VarSet",
+          "pos": [
+            1980.0,
+            520.0
+          ],
+          "props": {
+            "mode": "manual",
+            "var_name": "vis11",
+            "value": 1
+          },
+          "pin_ids": {
+            "exec_in": 475,
+            "Name": 476,
+            "Value": 477,
+            "exec_out": 478
+          },
+          "alias": "vis11_reset",
+          "description": "Reset the 11 Hz square to its high phase."
+        },
+        "358": {
+          "node_type": "SetTimer",
+          "pos": [
+            2200.0,
+            520.0
+          ],
+          "props": {
+            "operate": "set_time",
+            "mode": "pin",
+            "timer_name": "f9"
+          },
+          "pin_ids": {
+            "exec_in": 479,
+            "exec_out": 480,
+            "Value": 481
+          },
+          "alias": "rearm_f9_start",
+          "description": "Phase-align the 9 Hz flicker at trial onset."
+        },
+        "359": {
+          "node_type": "SetTimer",
+          "pos": [
+            2420.0,
+            520.0
+          ],
+          "props": {
+            "operate": "set_time",
+            "mode": "pin",
+            "timer_name": "f11"
+          },
+          "pin_ids": {
+            "exec_in": 482,
+            "exec_out": 483,
+            "Value": 484
+          },
+          "alias": "rearm_f11_start",
+          "description": "Phase-align the 11 Hz flicker at trial onset."
+        },
+        "360": {
+          "node_type": "VarSet",
+          "pos": [
+            0.0,
+            780.0
+          ],
+          "props": {
+            "mode": "manual",
+            "var_name": "stim",
+            "value": 0
+          },
+          "pin_ids": {
+            "exec_in": 485,
+            "Name": 486,
+            "Value": 487,
+            "exec_out": 488
+          },
+          "alias": "stim_off",
+          "description": "Close the stimulation gate at 3 s."
+        },
+        "361": {
+          "node_type": "EntityGet",
+          "pos": [
+            220.0,
+            780.0
+          ],
+          "props": {
+            "entity_name": "Cue9Hz"
+          },
+          "pin_ids": {
+            "exec_in": 489,
+            "exec_out": 490,
+            "Name": 491,
+            "Entity": 492
+          },
+          "alias": "get9_mid",
+          "description": "Resolve the 9 Hz cue at 3 s."
+        },
+        "362": {
+          "node_type": "EntitySetRenderVisible",
+          "pos": [
+            440.0,
+            780.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec_in": 493,
+            "EntityID": 494,
+            "Visible": 495,
+            "exec_out": 496
+          },
+          "alias": "hide9_mid",
+          "description": "Hide the 9 Hz cue at 3 s."
+        },
+        "363": {
+          "node_type": "EntityGet",
+          "pos": [
+            660.0,
+            780.0
+          ],
+          "props": {
+            "entity_name": "Cue11Hz"
+          },
+          "pin_ids": {
+            "exec_in": 497,
+            "exec_out": 498,
+            "Name": 499,
+            "Entity": 500
+          },
+          "alias": "get11_mid",
+          "description": "Resolve the 11 Hz cue at 3 s."
+        },
+        "364": {
+          "node_type": "EntitySetRenderVisible",
+          "pos": [
+            880.0,
+            780.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec_in": 501,
+            "EntityID": 502,
+            "Visible": 503,
+            "exec_out": 504
+          },
+          "alias": "hide11_mid",
+          "description": "Hide the 11 Hz cue at 3 s."
+        },
+        "365": {
+          "node_type": "VarGet",
+          "pos": [
+            0.0,
+            1040.0
+          ],
+          "props": {
+            "var_name": "trial"
+          },
+          "pin_ids": {
+            "exec_in": 505,
+            "Name": 506,
+            "exec_out": 507,
+            "Value": 508
+          },
+          "alias": "read_trial_end",
+          "description": "Trial index at 4 s."
+        },
+        "366": {
+          "node_type": "Compare",
+          "pos": [
+            220.0,
+            1040.0
+          ],
+          "props": {
+            "operation": "lt"
+          },
+          "pin_ids": {
+            "A": 509,
+            "B": 510,
+            "C": 511,
+            "Result": 512
+          },
+          "alias": "cmp_more",
+          "description": "trial < 10 ?"
+        },
+        "367": {
+          "node_type": "Branch",
+          "pos": [
+            440.0,
+            1040.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec_in": 513,
+            "Condition": 514,
+            "True": 515,
+            "False": 516
+          },
+          "alias": "branch_more",
+          "description": "Continue or finish the block."
+        },
+        "368": {
+          "node_type": "SetTimer",
+          "pos": [
+            660.0,
+            1040.0
+          ],
+          "props": {
+            "operate": "set_time",
+            "mode": "manual",
+            "timer_name": "phase",
+            "value": -0.02
+          },
+          "pin_ids": {
+            "exec_in": 517,
+            "exec_out": 518,
+            "Value": 519
+          },
+          "alias": "next_phase",
+          "description": "Rewind the phase clock so the 0 s trigger re-fires next frame."
+        },
+        "369": {
+          "node_type": "EntityGet",
+          "pos": [
+            0.0,
+            1300.0
+          ],
+          "props": {
+            "entity_name": "Cue9Hz"
+          },
+          "pin_ids": {
+            "exec_in": 520,
+            "exec_out": 521,
+            "Name": 522,
+            "Entity": 523
+          },
+          "alias": "get9_f",
+          "description": "Resolve the 9 Hz cue every toggle."
+        },
+        "370": {
+          "node_type": "VarGet",
+          "pos": [
+            220.0,
+            1300.0
+          ],
+          "props": {
+            "var_name": "vis9"
+          },
+          "pin_ids": {
+            "exec_in": 524,
+            "Name": 525,
+            "exec_out": 526,
+            "Value": 527
+          },
+          "alias": "read_vis9",
+          "description": "Current 9 Hz square state."
+        },
+        "371": {
+          "node_type": "ScalarMath",
+          "pos": [
+            440.0,
+            1300.0
+          ],
+          "props": {
+            "operation": "sub"
+          },
+          "pin_ids": {
+            "In_0": 528,
+            "In_1": 529,
+            "In_2": 530,
+            "In_3": 531,
+            "In_4": 532,
+            "In_5": 533,
+            "In_6": 534,
+            "In_7": 535,
+            "Result": 536
+          },
+          "alias": "inv9",
+          "description": "new_state = 1 - vis9."
+        },
+        "372": {
+          "node_type": "VarGet",
+          "pos": [
+            660.0,
+            1300.0
+          ],
+          "props": {
+            "var_name": "stim"
+          },
+          "pin_ids": {
+            "exec_in": 537,
+            "Name": 538,
+            "exec_out": 539,
+            "Value": 540
+          },
+          "alias": "read_stim9",
+          "description": "Stimulation gate."
+        },
+        "373": {
+          "node_type": "ScalarMath",
+          "pos": [
+            880.0,
+            1300.0
+          ],
+          "props": {
+            "operation": "mul"
+          },
+          "pin_ids": {
+            "In_0": 541,
+            "In_1": 542,
+            "In_2": 543,
+            "In_3": 544,
+            "In_4": 545,
+            "In_5": 546,
+            "In_6": 547,
+            "In_7": 548,
+            "Result": 549
+          },
+          "alias": "gate9",
+          "description": "visible = new_state * stim."
+        },
+        "374": {
+          "node_type": "VarSet",
+          "pos": [
+            1100.0,
+            1300.0
+          ],
+          "props": {
+            "mode": "pin",
+            "var_name": "vis9"
+          },
+          "pin_ids": {
+            "exec_in": 550,
+            "Name": 551,
+            "Value": 552,
+            "exec_out": 553
+          },
+          "alias": "set_vis9",
+          "description": "Store the new 9 Hz square state."
+        },
+        "375": {
+          "node_type": "EntitySetRenderVisible",
+          "pos": [
+            1320.0,
+            1300.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec_in": 554,
+            "EntityID": 555,
+            "Visible": 556,
+            "exec_out": 557
+          },
+          "alias": "apply9",
+          "description": "Apply the 9 Hz square state."
+        },
+        "376": {
+          "node_type": "SetTimer",
+          "pos": [
+            1540.0,
+            1300.0
+          ],
+          "props": {
+            "operate": "set_time",
+            "mode": "pin",
+            "timer_name": "f9"
+          },
+          "pin_ids": {
+            "exec_in": 558,
+            "exec_out": 559,
+            "Value": 560
+          },
+          "alias": "rearm9",
+          "description": "Rearm the 9 Hz half-period timer."
+        },
+        "377": {
+          "node_type": "EntityGet",
+          "pos": [
+            0.0,
+            1560.0
+          ],
+          "props": {
+            "entity_name": "Cue11Hz"
+          },
+          "pin_ids": {
+            "exec_in": 561,
+            "exec_out": 562,
+            "Name": 563,
+            "Entity": 564
+          },
+          "alias": "get11_f",
+          "description": "Resolve the 11 Hz cue every toggle."
+        },
+        "378": {
+          "node_type": "VarGet",
+          "pos": [
+            220.0,
+            1560.0
+          ],
+          "props": {
+            "var_name": "vis11"
+          },
+          "pin_ids": {
+            "exec_in": 565,
+            "Name": 566,
+            "exec_out": 567,
+            "Value": 568
+          },
+          "alias": "read_vis11",
+          "description": "Current 11 Hz square state."
+        },
+        "379": {
+          "node_type": "ScalarMath",
+          "pos": [
+            440.0,
+            1560.0
+          ],
+          "props": {
+            "operation": "sub"
+          },
+          "pin_ids": {
+            "In_0": 569,
+            "In_1": 570,
+            "In_2": 571,
+            "In_3": 572,
+            "In_4": 573,
+            "In_5": 574,
+            "In_6": 575,
+            "In_7": 576,
+            "Result": 577
+          },
+          "alias": "inv11",
+          "description": "new_state = 1 - vis11."
+        },
+        "380": {
+          "node_type": "VarGet",
+          "pos": [
+            660.0,
+            1560.0
+          ],
+          "props": {
+            "var_name": "stim"
+          },
+          "pin_ids": {
+            "exec_in": 578,
+            "Name": 579,
+            "exec_out": 580,
+            "Value": 581
+          },
+          "alias": "read_stim11",
+          "description": "Stimulation gate."
+        },
+        "381": {
+          "node_type": "ScalarMath",
+          "pos": [
+            880.0,
+            1560.0
+          ],
+          "props": {
+            "operation": "mul"
+          },
+          "pin_ids": {
+            "In_0": 582,
+            "In_1": 583,
+            "In_2": 584,
+            "In_3": 585,
+            "In_4": 586,
+            "In_5": 587,
+            "In_6": 588,
+            "In_7": 589,
+            "Result": 590
+          },
+          "alias": "gate11",
+          "description": "visible = new_state * stim."
+        },
+        "382": {
+          "node_type": "VarSet",
+          "pos": [
+            1100.0,
+            1560.0
+          ],
+          "props": {
+            "mode": "pin",
+            "var_name": "vis11"
+          },
+          "pin_ids": {
+            "exec_in": 591,
+            "Name": 592,
+            "Value": 593,
+            "exec_out": 594
+          },
+          "alias": "set_vis11",
+          "description": "Store the new 11 Hz square state."
+        },
+        "383": {
+          "node_type": "EntitySetRenderVisible",
+          "pos": [
+            1320.0,
+            1560.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec_in": 595,
+            "EntityID": 596,
+            "Visible": 597,
+            "exec_out": 598
+          },
+          "alias": "apply11",
+          "description": "Apply the 11 Hz square state."
+        },
+        "384": {
+          "node_type": "SetTimer",
+          "pos": [
+            1540.0,
+            1560.0
+          ],
+          "props": {
+            "operate": "set_time",
+            "mode": "pin",
+            "timer_name": "f11"
+          },
+          "pin_ids": {
+            "exec_in": 599,
+            "exec_out": 600,
+            "Value": 601
+          },
+          "alias": "rearm11",
+          "description": "Rearm the 11 Hz half-period timer."
+        },
+        "385": {
+          "node_type": "EntityGet",
+          "pos": [
+            220.0,
+            1820.0
+          ],
+          "props": {
+            "entity_name": "Cue9Hz"
+          },
+          "pin_ids": {
+            "exec_in": 602,
+            "exec_out": 603,
+            "Name": 604,
+            "Entity": 605
+          },
+          "alias": "get9_stop",
+          "description": "Resolve the 9 Hz cue on stop."
+        },
+        "386": {
+          "node_type": "EntitySetRenderVisible",
+          "pos": [
+            440.0,
+            1820.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec_in": 606,
+            "EntityID": 607,
+            "Visible": 608,
+            "exec_out": 609
+          },
+          "alias": "hide9_stop",
+          "description": "Hide the 9 Hz cue when PIE stops."
+        },
+        "387": {
+          "node_type": "EntityGet",
+          "pos": [
+            660.0,
+            1820.0
+          ],
+          "props": {
+            "entity_name": "Cue11Hz"
+          },
+          "pin_ids": {
+            "exec_in": 610,
+            "exec_out": 611,
+            "Name": 612,
+            "Entity": 613
+          },
+          "alias": "get11_stop",
+          "description": "Resolve the 11 Hz cue on stop."
+        },
+        "388": {
+          "node_type": "EntitySetRenderVisible",
+          "pos": [
+            880.0,
+            1820.0
+          ],
+          "props": {},
+          "pin_ids": {
+            "exec_in": 614,
+            "EntityID": 615,
+            "Visible": 616,
+            "exec_out": 617
+          },
+          "alias": "hide11_stop",
+          "description": "Hide the 11 Hz cue when PIE stops."
+        },
+        "389": {
+          "node_type": "EntitySpawn",
+          "pos": [
+            1100.0,
+            0.0
+          ],
+          "props": {
+            "template": "Cue9Hz"
+          },
+          "pin_ids": {
+            "exec_in": 618,
+            "exec_out": 619,
+            "Entity": 620
+          },
+          "alias": "spawn9",
+          "description": "Instantiate the 9 Hz cue template for PIE."
+        },
+        "390": {
+          "node_type": "EntitySpawn",
+          "pos": [
+            1320.0,
+            0.0
+          ],
+          "props": {
+            "template": "Cue11Hz"
+          },
+          "pin_ids": {
+            "exec_in": 621,
+            "exec_out": 622,
+            "Entity": 623
+          },
+          "alias": "spawn11",
+          "description": "Instantiate the 11 Hz cue template for PIE."
+        }
+      },
+      "links": {
+        "1": {
+          "from_pin": 321,
+          "to_pin": 332
+        },
+        "2": {
+          "from_pin": 335,
+          "to_pin": 336
+        },
+        "3": {
+          "from_pin": 339,
+          "to_pin": 340
+        },
+        "4": {
+          "from_pin": 343,
+          "to_pin": 344
+        },
+        "6": {
+          "from_pin": 349,
+          "to_pin": 352
+        },
+        "7": {
+          "from_pin": 355,
+          "to_pin": 356
+        },
+        "8": {
+          "from_pin": 357,
+          "to_pin": 360
+        },
+        "9": {
+          "from_pin": 363,
+          "to_pin": 364
+        },
+        "10": {
+          "from_pin": 365,
+          "to_pin": 367
+        },
+        "11": {
+          "from_pin": 368,
+          "to_pin": 370
+        },
+        "12": {
+          "from_pin": 328,
+          "to_pin": 354
+        },
+        "13": {
+          "from_pin": 328,
+          "to_pin": 362
+        },
+        "14": {
+          "from_pin": 351,
+          "to_pin": 353
+        },
+        "15": {
+          "from_pin": 359,
+          "to_pin": 361
+        },
+        "16": {
+          "from_pin": 323,
+          "to_pin": 373
+        },
+        "17": {
+          "from_pin": 374,
+          "to_pin": 379
+        },
+        "18": {
+          "from_pin": 375,
+          "to_pin": 390
+        },
+        "19": {
+          "from_pin": 376,
+          "to_pin": 401
+        },
+        "20": {
+          "from_pin": 377,
+          "to_pin": 412
+        },
+        "21": {
+          "from_pin": 378,
+          "to_pin": 423
+        },
+        "22": {
+          "from_pin": 382,
+          "to_pin": 447
+        },
+        "23": {
+          "from_pin": 450,
+          "to_pin": 451
+        },
+        "24": {
+          "from_pin": 454,
+          "to_pin": 455
+        },
+        "25": {
+          "from_pin": 456,
+          "to_pin": 459
+        },
+        "26": {
+          "from_pin": 462,
+          "to_pin": 463
+        },
+        "27": {
+          "from_pin": 464,
+          "to_pin": 467
+        },
+        "28": {
+          "from_pin": 470,
+          "to_pin": 471
+        },
+        "29": {
+          "from_pin": 474,
+          "to_pin": 475
+        },
+        "30": {
+          "from_pin": 478,
+          "to_pin": 479
+        },
+        "31": {
+          "from_pin": 480,
+          "to_pin": 482
+        },
+        "32": {
+          "from_pin": 437,
+          "to_pin": 438
+        },
+        "33": {
+          "from_pin": 327,
+          "to_pin": 439
+        },
+        "34": {
+          "from_pin": 446,
+          "to_pin": 449
+        },
+        "35": {
+          "from_pin": 327,
+          "to_pin": 461
+        },
+        "36": {
+          "from_pin": 327,
+          "to_pin": 469
+        },
+        "37": {
+          "from_pin": 458,
+          "to_pin": 460
+        },
+        "38": {
+          "from_pin": 466,
+          "to_pin": 468
+        },
+        "39": {
+          "from_pin": 393,
+          "to_pin": 485
+        },
+        "40": {
+          "from_pin": 488,
+          "to_pin": 489
+        },
+        "41": {
+          "from_pin": 490,
+          "to_pin": 493
+        },
+        "42": {
+          "from_pin": 496,
+          "to_pin": 497
+        },
+        "43": {
+          "from_pin": 498,
+          "to_pin": 501
+        },
+        "44": {
+          "from_pin": 328,
+          "to_pin": 495
+        },
+        "45": {
+          "from_pin": 328,
+          "to_pin": 503
+        },
+        "46": {
+          "from_pin": 492,
+          "to_pin": 494
+        },
+        "47": {
+          "from_pin": 500,
+          "to_pin": 502
+        },
+        "48": {
+          "from_pin": 404,
+          "to_pin": 513
+        },
+        "49": {
+          "from_pin": 508,
+          "to_pin": 509
+        },
+        "50": {
+          "from_pin": 329,
+          "to_pin": 510
+        },
+        "51": {
+          "from_pin": 512,
+          "to_pin": 514
+        },
+        "52": {
+          "from_pin": 515,
+          "to_pin": 517
+        },
+        "53": {
+          "from_pin": 415,
+          "to_pin": 520
+        },
+        "54": {
+          "from_pin": 521,
+          "to_pin": 550
+        },
+        "55": {
+          "from_pin": 553,
+          "to_pin": 554
+        },
+        "57": {
+          "from_pin": 527,
+          "to_pin": 529
+        },
+        "58": {
+          "from_pin": 327,
+          "to_pin": 528
+        },
+        "59": {
+          "from_pin": 536,
+          "to_pin": 541
+        },
+        "60": {
+          "from_pin": 540,
+          "to_pin": 542
+        },
+        "61": {
+          "from_pin": 549,
+          "to_pin": 552
+        },
+        "62": {
+          "from_pin": 549,
+          "to_pin": 556
+        },
+        "63": {
+          "from_pin": 523,
+          "to_pin": 555
+        },
+        "64": {
+          "from_pin": 426,
+          "to_pin": 561
+        },
+        "65": {
+          "from_pin": 562,
+          "to_pin": 591
+        },
+        "66": {
+          "from_pin": 594,
+          "to_pin": 595
+        },
+        "68": {
+          "from_pin": 568,
+          "to_pin": 570
+        },
+        "69": {
+          "from_pin": 327,
+          "to_pin": 569
+        },
+        "70": {
+          "from_pin": 577,
+          "to_pin": 582
+        },
+        "71": {
+          "from_pin": 581,
+          "to_pin": 583
+        },
+        "72": {
+          "from_pin": 590,
+          "to_pin": 593
+        },
+        "73": {
+          "from_pin": 590,
+          "to_pin": 597
+        },
+        "74": {
+          "from_pin": 564,
+          "to_pin": 596
+        },
+        "75": {
+          "from_pin": 326,
+          "to_pin": 602
+        },
+        "76": {
+          "from_pin": 603,
+          "to_pin": 606
+        },
+        "77": {
+          "from_pin": 609,
+          "to_pin": 610
+        },
+        "78": {
+          "from_pin": 611,
+          "to_pin": 614
+        },
+        "79": {
+          "from_pin": 328,
+          "to_pin": 608
+        },
+        "80": {
+          "from_pin": 328,
+          "to_pin": 616
+        },
+        "81": {
+          "from_pin": 605,
+          "to_pin": 607
+        },
+        "82": {
+          "from_pin": 613,
+          "to_pin": 615
+        },
+        "83": {
+          "from_pin": 330,
+          "to_pin": 369
+        },
+        "84": {
+          "from_pin": 330,
+          "to_pin": 481
+        },
+        "85": {
+          "from_pin": 330,
+          "to_pin": 560
+        },
+        "86": {
+          "from_pin": 331,
+          "to_pin": 372
+        },
+        "87": {
+          "from_pin": 331,
+          "to_pin": 484
+        },
+        "88": {
+          "from_pin": 331,
+          "to_pin": 601
+        },
+        "89": {
+          "from_pin": 347,
+          "to_pin": 618
+        },
+        "90": {
+          "from_pin": 619,
+          "to_pin": 621
+        },
+        "91": {
+          "from_pin": 622,
+          "to_pin": 348
+        },
+        "98": {
+          "from_pin": 557,
+          "to_pin": 558
+        },
+        "100": {
+          "from_pin": 598,
+          "to_pin": 599
+        }
+      },
+      "next_id": 624,
+      "_rules": "## Node Graph JSON Reference (v0.1.0)\n\n### JSON Structure\nThe node_graph is a JSON object with these keys:\n- \"version\": \"0.1.0\"\n- \"nodes\": { \"<nid>\": {NodeInstance}, ... }  — nid is globally unique int (string key)\n- \"links\": { \"<lid>\": {LinkInstance}, ... }  — lid is globally unique int (string key)\n- \"next_id\": int — 1 + max(all node/link/pin IDs), ensures no collision on future additions\n- \"_rules\": \"<this document>\"\n\n### NodeInstance Format\n  \"id\": <int>, \"node_type\": \"<type_name>\", \"pos\": [<x>, <y>],\n  \"props\": {<key>: <value>, ...},  — mode-dependent props (see per-node table)\n  \"pin_ids\": {\"<pin_name>\": <int>, ...},  — instance-level unique pin IDs\n  \"alias\": \"<optional_name>\",  — human/agent-readable name (runtime-ignored)\n  \"description\": \"<optional_text>\"  — intent/IO note (runtime-ignored; GUI/MCP editable)\n\n### LinkInstance Format\n  \"id\": <int>, \"from_pin\": <int> (output pin ID), \"to_pin\": <int> (input pin ID)\n\n### Pin IDs\nEvery node has a pin_ids dict mapping logical pin name → instance-unique integer.\nAll links reference these instance-level IDs, NOT template-level PinDef IDs.\nWhen writing a graph, assign pin IDs sequentially starting from a high base (e.g., nid*10).\n\n### Connection Rules (CRITICAL)\n1. exec pins connect exec→exec: output exec pin → input exec pin\n2. data pins connect data→data: output data pin → input data pin\n3. NEVER connect exec→data or data→exec\n4. One output pin can fan out to multiple input pins (both exec and data)\n5. An input pin can only receive from ONE output pin\n6. Event nodes (OnGameStart/OnFrameUpdate/OnGameStop/OnKeyPressed/OnKeyReleased/OnMouseClicked) have NO input exec pins — they are graph roots\n7. device pins connect device→device: Init*Device.device (output) → AddToDevicePool.device (input). These are NOT exec/data pins.\n8. A device output pin feeds AT MOST ONE AddToDevicePool (a device belongs to one pool — exclusive membership). Devices never added to a pool stay in the implicit \"global\" pool.\n\n### Execution Model\n- OnGameStart: fires ONCE when the game begins. Use for initialization (set variables, spawn entities).\n- OnFrameUpdate: fires EVERY FRAME. Use for per-frame checks (TimeTrigger, input polling).\n- OnGameStop: fires ONCE when the game ends. Use for cleanup.\n- OnKeyPressed / OnKeyReleased / OnMouseClicked: fire once per matching input event.\n  OnMouseClicked fires on release only when the press moved <= 6 px (a drag does not click).\n  Props: key (\"Space\"/\"A\"/\"Escape\"/code), mods (\"any\"/\"none\"/\"Shift\"/\"Ctrl+Shift\"),\n  button (\"Left\"/\"Right\"/\"Middle\"/\"Any\"), repeat (OnKeyPressed only).\n- Exec chain: _walk_exec follows exec output→input links depth-first.\n- Data nodes (Constant/Scale, StringConst, PathVar, IsKeyDown, IsMouseButtonDown,\n  GetMousePosition, Compare, ScalarMath, MakeList, MakeVec3, BreakVec3, VecMath, Random, legacy math):\n  NO exec pins. Evaluated LAZILY when their output pin is read via a data link.\n- Mixed nodes (VarGet): have BOTH exec_in and data output pins. Exec triggers read; data output\n  is then available for downstream data links. When data-read without exec context, lazy-eval works too.\n- _blocked pattern: TimeTrigger sets _blocked=True to pause exec chain.\n  Branch sets _blocked=True after manually walking the matching branch.\n- Variable store: ctx._variables persists across frames. VarSet writes, VarGet reads.\n  Variables are NOT cleared between triggers — use them for state (counters, timers).\n\n### Pin Naming Convention\n- exec_in / exec_out: execution flow pins\n- out_0..out_7: Sequence or TimeTrigger multi-output exec pins\n- Data pins have descriptive names: Value, Result, A, B, X, Y, Z, In_0..In_7, etc.\n- Pin direction is determined by the node type definition (see tables below)\n\n---\n\n### NODE TYPE REFERENCE\n\n#### Event Nodes (graph roots — no input pins)\n| type_name      | output pins                  | notes                            |\n|----------------|------------------------------|----------------------------------|\n| OnGameStart    | exec (exec)                  | fires once at game start         |\n| OnFrameUpdate  | exec (exec), delta (float)   | fires every frame                |\n| OnGameStop     | exec (exec)                  | fires once at game stop          |\n| OnKeyPressed   | exec, Key (int), Mods (int)  | props: key, mods, repeat         |\n| OnKeyReleased  | exec, Key (int), Mods (int)  | props: key, mods                 |\n| OnMouseClicked | exec, Button/Mods/X/Y (int)  | props: button, mods              |\n\n#### Input Data Nodes (pure data — no exec pins)\n| type_name         | output pins          | props | notes |\n|-------------------|----------------------|-------|-------|\n| IsKeyDown         | Down (int 0/1)       | key   | current held state |\n| IsMouseButtonDown | Down (int 0/1)       | button| current held state |\n| GetMousePosition  | X (int), Y (int)     | —     | window/framebuffer pixels |\n\n#### Flow Nodes\n| type_name | input pins              | output pins               | props              |\n|-----------|-------------------------|---------------------------|--------------------|\n| Sequence  | exec_in (exec)          | out_0,out_1,out_2 (exec) | —                  |\n| Branch    | exec_in,Condition(bool) | True,False (exec)         | —                  |\n| GroupStart| —                       | exec_out (exec)           | group entry; auto-created with group |\n| GroupEnd  | exec_in (exec)          | —                         | group exit; auto-created with group |\n\n#### Math Nodes (pure data — no exec pins)\n| type_name      | input pins                    | output pins    | props                        |\n|----------------|-------------------------------|----------------|------------------------------|\n| ScalarMath     | In_0..In_7 (float)           | Result (float) | operation: sum/subtract/multiply/divide (short aliases add/sub/mul/div accepted) |\n| Compare        | A (variant), B (variant), C (float, optional) | Result (bool)  | operation: gt/lt/eq/neq/gte/lte/and/or/not/xor/in/not_in(out alias)/between; between uses B<=A<C unless include_end |\n| MakeList       | Item_0..Item_7 (variant, optional) | List (variant) | — (unconnected items skipped) |\n| MathAdd        | A,B (float)                   | Result (float) | — (legacy, hidden)           |\n| MathSubtract   | A,B (float)                   | Result (float) | — (legacy, hidden)           |\n| MathMultiply   | A,B (float)                   | Result (float) | — (legacy, hidden)           |\n| MathDivide     | A,B (float)                   | Result (float) | — (legacy, hidden)           |\n| RandomSetSeed  | exec_in,exec_out,Seed(int)   | (exec_out)     | source: manual/pin/hardware, seed: int  |\n| Random         | Min,Max,Mean,StdDev (float)   | Result (float) | distribution: uniform/gaussian/discrete, mode: manual/pin |\n| MathRandomUniform  | Min,Max (float)           | Result (float) | — (legacy, hidden)           |\n| MathRandomGaussian | Mean,StdDev (float)       | Result (float) | — (legacy, hidden)           |\n| MakeVec3       | X,Y,Z (float)                 | Vec3 (vec3)    | —                            |\n| BreakVec3      | Vec3 (vec3)                   | X,Y,Z (float)  | —                            |\n| VecMath        | A,B (vec3)                    | Result(var)   | operation: add/sub/mul/div/dot/cross/normalize/length |\n\n#### Time Nodes\n| type_name      | input pins               | output pins                    | props                  |\n|----------------|--------------------------|--------------------------------|------------------------|\n| TimeGetElapsed | exec_in (exec)           | exec_out (exec), Elapsed(float)| —                      |\n| TimeGetDelta   | exec_in (exec)           | exec_out (exec), Delta(float)  | —                      |\n| TimeTrigger    | exec_in,Time(float)      | Elapsed(float), out_0..out_7(exec×8) | mode: manual/pin, time: float, timer: named timer (empty=global) |\n| NewTimer       | exec_in,Name(string)     | exec_out (exec)                 | mode: manual/pin, timer_name     |\n| SetTimer       | exec_in,Value(float)     | exec_out (exec)                 | operate: reset/set_time, mode: manual/pin, timer_name, value, create_if_missing(default true) |\n| TimeGetDate    | —                        | DateString (string)            | year,month,day,hour,minute: bool, format: str |\n\nSetTimer behavior: if `create_if_missing` is true (default), a missing timer name is created\nbefore reset/set_time; `NewTimer` is no longer mandatory. TimeTrigger's `_set_count` guard then\nsees the SetTimer initialization.\n\nTimeTrigger behavior: fires on the **rising edge** of `current >= threshold` (one fire per crossing).\nRe-arm by raising the threshold above current via variable/pin (the pulse pattern below) or by\nresetting the timer; a frozen threshold never refires. State: `_last_ok` / `_last_threshold`.\n\n#### Basic Nodes (fundamental value types)\n| type_name   | input pins | output pins    | props              |\n|-------------|------------|----------------|--------------------|\n| Constant    | —         | Result (float) | value: float       |\n| StringConst | —         | Value (string) | value: string      |\n\nConstant is labeled \"Number\" in the UI. StringConst outputs a raw string (no float coercion).\n\n#### Variable Nodes\n| type_name | input pins                    | output pins             | props                          |\n|-----------|-------------------------------|-------------------------|--------------------------------|\n| VarSet    | exec_in,Name(string),Value(var)| exec_out (exec)        | mode: manual/pin, var_name, value |\n| VarGet    | exec_in,Name(string)          | exec_out,Value(var)     | var_name                       |\n\nVarSet manual mode: Name from textbox prop, Value from props.value.\nVarSet pin mode: Name from upstream link, Value from upstream link.\nVarGet: reads ctx.get_var(name) and writes to Value output.\n\n#### Entity Nodes\n| type_name             | input pins                                  | output pins          | props            |\n|-----------------------|---------------------------------------------|----------------------|------------------|\n| EntitySpawn           | exec_in (exec)                              | exec_out,Entity(ref) | template: string |\n| EntityDestroy         | exec_in,EntityID(int)                       | exec_out             | —                |\n| EntityGet             | exec_in,Name(string)                        | exec_out,Entity(ref) | —                |\n| EntityAddMesh         | exec_in,EntityID,MeshID,MaterialID (int)    | exec_out             | —                |\n| EntityAddCamera       | exec_in,EntityID (int)                      | exec_out             | —                |\n| EntitySetRenderVisible| exec_in,EntityID(int),Visible(bool)         | exec_out             | —                |\n| EntityGroupSetVisible | exec_in,Entity1-4(ref,可选),Visible(bool)  | exec_out             | —                || EntityGetTree         | Entity(ref)                                | Entities(entity_list),Count(int) | — (pure data: root + descendants) |\n| EntityPack            | Entity1-4(ref, optional)                   | Entities(entity_list),Count(int) | — (pure data) |\n| EntityListMerge       | A,B(entity_list)                           | Entities(entity_list),Count(int) | — (pure data: concat + dedup) |\n| EntityListSetVisible  | exec_in,Entities(entity_list),Visible(bool) | exec_out            | — (one atomic batch) |\n| EntityListDestroy     | exec_in,Entities(entity_list)              | exec_out             | — (subtree delete) || SetText               | exec_in,Entity(ref),Text(string)            | exec_out             | —                |\n\nEntitySpawn: creates entity from Scene.entities template (dropdown). Recursively spawns children.\nEntityRef: type-safe wrapper with is_valid property. Output as entity_ref on data pins.\nEntitySetRenderVisible: sets MeshRenderer.visible on EXACTLY ONE entity (no recursion).\n  A container without MeshRenderer (e.g. a cue root) has no visual effect; target the mesh\n  children instead.\nEntityGroupSetVisible: show/hide up to 4 entities as ONE atomic batch (same frame).\n  Use it for multi-part cues (arrow body+head, rigs) — EntitySetRenderVisible per entity\n  can be split across frames by the render boundary (partial appearances).\n  The node does NOT recurse: every mesh part must be passed as its own Entity ref.\nEntityGetTree / EntityPack / EntityListMerge / EntityListSetVisible / EntityListDestroy:\n  entity_list is a runtime list of EntityRefs. EntityGetTree = root + descendants;\n  EntityPack/Merge build arbitrary length lists; SetVisible writes one atomic batch;\n  Destroy uses subtree semantics. Never store editor scene ids in a list (PIE reallocates).\nEditor eye icon (entity.visible editor=...) is EDITOR viewport visibility and DOES recurse\n  to all descendants; it is separate from runtime MeshRenderer.visible.\nSetText: sets TextDisplay.text on the target entity and re-rasterizes immediately (PIE).\n  Target must have a TextDisplay component; style (font/size/bold/italic/color/bg) lives\n  on the component and is editable in the inspector or via MCP component.set.\n\n#### UI Nodes (runtime scene-driven UI — protocol runtime_ui_protocol.md)\n| type_name     | input pins                              | output pins                                   | props                          |\n|---------------|-----------------------------------------|-----------------------------------------------|--------------------------------|\n| SetUIVisible  | exec_in, Entity(entity_ref, optional), Visible(bool, optional) | exec_out | target (UI entity name), visible |\n| SetUIText     | exec_in, Entity(entity_ref, optional), Text(string, optional) | exec_out | target (UI entity name), text |\n| OnUIClick     | — (graph entry)                         | exec, Action(string), Name(string), Value(float), Index(int) | action filter, name filter |\n| GetUIValue    | Entity(entity_ref, optional)            | Value(float), Index(int)                      | target (UI entity name)        |\n\nSetUIVisible: writes a RUNTIME visibility override (the .scene is never modified). Target the\n  panel/control entity; the whole subtree follows (children inherit parent visibility).\n  `Entity` wins when wired, otherwise props.target is resolved by entity name.\nSetUIText: writes a RUNTIME text override on a UILabel entity (the .scene is never modified).\n  `Text` pin wins when wired, otherwise props.text. Empty text clears the override and the\n  label falls back to its serialized UILabel.text value.\nOnUIClick: fires after a button/toggle/slider/select is used; outputs the control's action\n  string, entity name, current value (toggle 0/1, slider value, select index) and index.\n  Empty filter = any. Fires once per interaction (release), not per frame.\nGetUIValue: reads the control's current value (runtime state, not the serialized default).\n\n#### Game Nodes\n| type_name    | input pins                  | output pins | notes                    |\n|--------------|-----------------------------|-------------|--------------------------|\n| CameraSetMain| exec_in,Entity(entity_ref)  | exec_out    | sets scene_camera_id     |\n| ExitGame     | exec_in                     | —           | terminal node, no output |\n\n#### Component Nodes\n| type_name      | input pins                                    | output pins | props             |\n|----------------|-----------------------------------------------|-------------|-------------------|\n| ComponentAdd   | exec_in,Entity(ref),Position,Rotation,Scale(vec3),MeshID,MaterialID(int),Visible(bool) | exec_out | mode, component, per-prop enabled |\n| ComponentRemove| exec_in,Entity(ref)                           | exec_out | component (dropdown) |\n| SetComponent   | exec_in,Entity(ref),Position,Rotation,Scale(vec3),MeshID,MaterialID(int),Visible(bool) | exec_out | mode, component, per-prop enabled |\n| GetComponent   | exec_in,Entity(ref)                           | exec_out, Position,Rotation,Scale(vec3),MeshID,MaterialID(int),Visible(bool) | component (dropdown) |\n\nProperty pins use _SKIP sentinel: unconnected (pin mode) or unchecked (manual mode) → property not modified.\n\n#### Debug Nodes\n| type_name   | input pins           | output pins | props           |\n|-------------|----------------------|-------------|-----------------|\n| Print       | exec_in,Value(var)   | exec_out    | —               |\n| PrintString | exec_in              | exec_out    | message: string |\n\n#### IO Nodes\n| type_name    | input pins                              | output pins | props                                      |\n|--------------|-----------------------------------------|-------------|--------------------------------------------|\n| SerialSend   | exec_in,Value(var) | exec_out | format: string/bytes, port, baud_rate, prefix/suffix (string only) |\n| ParallelSend | exec_in,Address(int),Value(var)        | exec_out | mode: manual/pin, address: int (0x3FF8 LPT1, 0x3FF0 LPT2, 0x3FE8 LPT3), value: 1-255 |\n| PathVar      | —                                      | Path (string) | browse_mode: directory/file, path: string (支持宏), relative_to: output/project/cwd |\n| TextFileWrite| exec_in,FilePath(string),FileName(string),Value(var) | exec_out | mode: manual/pin, write_mode: w/a, delimiter: none/space/newline/tab/comma, file_path (支持宏), file_name, value, relative_to: output/project/cwd |\n| SaveData     | exec_in,Data(var),FilePath(string),FileName(string) | exec_out,Path(string),MetaPath(string),Rows(int),Cols(int),Samples(int),Written(int),Ok(int) | mode: manual/pin, format: npz/npy/csv/json, file_path (支持宏), file_name, unique, tag, key, compress, save_meta, csv_delimiter, csv_header, csv_mode, json_indent, value (manual fallback), relative_to: output/project/cwd |\n\nSerialSend format \"string\"→UTF-8, \"bytes\"→float32 LE 4 bytes. Port/BaudRate always read from node props; Value from upstream pin.\nSerialSend prefix/suffix frame the text line: prefix=\"40,\" + 14 → \"40,14\n\" (value formatted as shortest\n  number, so no trailing \".0\"). Empty prefix and suffix = legacy behaviour (str(value) + \"\n\").\nParallelSend always sends uint8 (1-255, 0 reserved for auto-reset after 5ms).\nPathVar outputs a directory or file path selected via OS file browser. browse_mode=directory uses select_folder, browse_mode=file uses open_file (.txt/.csv/.log/.json).\nTextFileWrite writes str(value) + delimiter to {file_path}/{file_name}.txt. FileName auto-appends .txt suffix. Directory created if missing. write_mode=\"w\" overwrites, \"a\" appends. Delimiter appended after each write: none=\"\", space=\" \", newline=\"\\n\", tab=\"\\t\", comma=\",\".\nFilePath is always handled by widget (Browse button); pin connection overrides widget value.\n\n**Write location (relative_to — 2026-11-11)**: all three IO writers resolve *relative* paths\nagainst `relative_to`, which defaults to **`output`**:\n`output` = `<product>/output` (PIE: `<project>/output`; editor: `<engine>/output`),\n`project` = project root (product root in a build), `cwd` = process CWD (legacy behaviour).\nAbsolute paths are always used as-is. Rationale: the old CWD-relative rule made products\ncreate stray directories inside their own install folder (and fail outright on read-only\nmedia). Scenes without the prop keep working — they just resolve to `output/` now.\nSee `Application/Core/FileSystem/DataPaths.py`; export warns about absolute paths baked\ninto scenes (`absolute_paths` in the manifest).\n\n**Path macros (2026-11-11)**: paths may contain `<Name>` tokens, resolved at *evaluation*\ntime (never at save time — `.scene` keeps the literal):\n\n| macro | alias | resolves to |\n|---|---|---|\n| `<EngineRoot>` | `<EditorRoot>` | engine root (holds `Application/`); equals the bundle root in a product |\n| `<ProjectRoot>` | — | directory containing the `.myproj`; equals the bundle root in a product |\n| `<GameRoot>` | — | game root (`game.json`); currently the same as `<ProjectRoot>` |\n| `<OutputRoot>` | — | the write root (see `relative_to` above) |\n| `<Cwd>` | — | process CWD (escape hatch; do not use as a default) |\n\nNames are case-insensitive. `<` `>` cannot appear in a Windows filename, so a real folder\ncan never be mistaken for a macro. Unknown macros **raise** (`PathMacroError`) and the\nnode skips the write instead of writing somewhere unintended.\nExample: `<OutputRoot>/seed` writes `<product>/output/seed/…` in a product and\n`<project>/output/seed/…` in the editor/PIE — same graph, no edits between forms.\n\n#### SigGen Nodes (Virtual Signal Generator — IO ▸ SigGen)\n| type_name       | input pins | output pins | props |\n|-----------------|------------|-------------|-------|\n| InitSigGenDevice | exec_in | exec_out, device(device) | device_name, channels (1..256), sampling_rate (1..38400), frequency (Hz; ≤0 = unset → 10), freq_step (Hz per channel; 0 = same freq), amplitude_uv, noise_uv (0 = clean sine), seed, export_format: npz/csv, save_dir (\".\"=cwd), buffer_seconds |\n| StartSigGenRecord | exec_in | exec_out | device_name, pool: global/<pool_name> |\n| StopSigGenRecord | exec_in | exec_out | device_name, pool, save_scope: session/buffer |\n| KillSigGenDevice | exec_in | exec_out | device_name, pool |\n| GetSigGenData   | (none, pure data node) | Data (variant ndarray channels×samples), Channels (int), Samples (int), Fs (float) | device_name, pool |\n\nSigGen rules (CRITICAL):\n1. InitSigGenDevice and KillSigGenDevice MUST appear as a pair (validator + editor deletion cascade; binding identical to the other device families).\n2. Pure software sine source — runs on any machine (no hardware). Channel i frequency = f0 + i·step Hz; amplitude in µV float32; optional deterministic Gaussian noise via seed.\n3. Buffer / Get / Stop-save semantics follow the device-family spec: sliding window (buffer_seconds × sampling_rate, old data overwritten), non-destructive Get copy (unfilled region = 0) with Channels / Samples(valid) / Fs, Stop saves scope=session|buffer → npz/csv + .json sidecar. REAL runs write files; dry-run writes nothing.\n4. All device families share one session registry — device_name must be unique across families.\n\n#### Device Pool Nodes (IO ▸ Pool)\n| type_name        | input pins               | output pins | props |\n|------------------|--------------------------|-------------|-------|\n| CreateDevicePool | exec_in                  | exec_out    | pool_name (\"\" → fallback key pool#<nid>) |\n| AddToDevicePool  | exec_in, device (device) | exec_out    | pool_name (must match a CreateDevicePool) |\n| KillDevicePool   | exec_in                  | exec_out    | pool_name (\"\" + single Create = auto-bind) |\n\nDevice pool rules (CRITICAL):\n1. CreateDevicePool ⇄ KillDevicePool MUST appear as a pair (validator + editor deletion cascade; binding by pool_name, like devices).\n2. AddToDevicePool.device pin MUST be linked from an Init*Device.device output, and the Add node MUST run on the SAME exec chain, right after that Init (ctx pin values live for one trigger only).\n3. A device belongs to exactly ONE pool (exclusive). Re-executing Add with another pool MOVES the device (runtime logs it).\n4. Devices not added to any pool stay in the implicit \"global\" pool; \"global\" cannot be created or destroyed.\n5. Device reference nodes (Start/Stop/Kill/Get) select pool (default \"global\"); with device_name empty they auto-bind the SOLE device of the selected pool (pool may hold multiple devices → then set device_name).\n6. KillDevicePool unregisters the pool only — member devices keep running (each owns its Kill*Device node). Members fall back to \"global\".\n7. Dry-run (validate_graph): pools share the \"dryrun#\" namespace with sessions and are cleaned up after the run.\n\n#### Pattern 7: Device + Pool (e.g. SigGen solo or multi-device hyper-scanning prep)\n```\nOnGameStart → CreateDevicePool(pool_name=\"eeg\") → InitSigGenDevice(device_name=\"SG1\")\n  → AddToDevicePool(pool_name=\"eeg\", device←InitSigGenDevice.device)\n  → StartSigGenRecord(pool=\"eeg\", device_name=\"\")\nOnFrameUpdate → GetSigGenData(pool=\"eeg\", device_name=\"\") → ...\nOnGameStop → StopSigGenRecord(pool=\"eeg\") → KillSigGenDevice(pool=\"eeg\", device_name=\"SG1\")\n  → KillDevicePool(pool_name=\"eeg\")\n```\nKey: the Add node sits immediately after its Init in the same chain; acquisition/reference nodes pick the pool and leave device_name empty (auto-bind). With several devices in one pool, set device_name explicitly on Start/Stop/Kill/Get.\n\n#### Epoch Dataset Nodes (Epoch — neuroengineering convention)\n| type_name   | input pins | output pins | props |\n|-------------|------------|-------------|-------|\n| EpochAppend | exec_in, Data (variant), Samples (int), Fs (float), Label (float) | exec_out | epochs_name (\"\" → fallback key epochs#<nid>) |\n| EpochCount  | (none, pure data node) | Count (int), Classes (int), Channels (int), Fs (float) | epochs_name |\n| EpochClear  | exec_in | exec_out | epochs_name |\n| EpochSave   | exec_in | exec_out | epochs_name, save_dir (\".\"=cwd) |\n| EpochLoad   | exec_in | exec_out | epochs_name, file_path (npz), mode: replace/append |\n\nEpoch dataset rules (CRITICAL):\n1. One epoch = one trial segment (channels × samples); appends stack along dim0 → dataset ≈ (epochs, channels, samples). EpochAppend trims to the Samples pin (valid length from Get*Data); Data and Label pins MUST be connected (validator enforces).\n2. All epochs in one dataset share channels count and fs — fixed by the first append (mismatch → error logged, epoch skipped). Samples=0 appends are skipped with a log.\n3. NO Create/Kill pairing (pure in-memory container — unlike devices/pools). Reference nodes (Count/Clear/Save) bind by epochs_name; empty name + exactly one source (Append/Load) on canvas = auto-bind; otherwise static error.\n4. Collect-then-train pattern: append during a trial loop → EpochCount.Count → Compare → Branch gates training; EpochSave for persistence; EpochLoad is the offline-dataset entry (mode replace/append).\n5. EpochSave writes npz: X padded (epochs, ch, max_len) + lengths + y + fs. Real runs only — dry-run computes the target path and writes nothing; EpochLoad reads files deterministically (works in dry-run).\n6. Dry-run: datasets share the \"dryrun#\" namespace and are purged after validation; GameRuntime/PlayerBootstrap reset datasets as a runtime safety net.\n\n#### BCI Algorithm Nodes (Algorithm — FBCSP / CCA)\n| type_name   | input pins | output pins | props |\n|-------------|------------|-------------|-------|\n| InitFBCSP   | exec_in | exec_out | model_name (\"\" → model#<nid>), n_components (1..8), classifier: LDA/SVM, bands: [[lo,hi], ...] (packed list; empty = plain CSP) |\n| TrainFBCSP  | exec_in | exec_out | model_name, dataset_name, mode: train/load, model_path (load), save_path (opt) |\n| TestFBCSP   | Data (variant), Samples (int) | Label (int), Confidence (float) | model_name |\n| TestCCA     | Data (variant), Samples (int), Fs (float) | Label (int idx), Score (float), Freq (float) | freqs: [f, ...] (>=2, no upper limit), n_harmonics (1..8) |\n\nBCI algorithm rules (CRITICAL):\n1. InitFBCSP registers a spec (hyperparams) under model_name; TrainFBCSP(train) binds the spec + an Epoch dataset (both by name; empty + single canvas source = auto-bind) and registers the trained model under the SAME key; TestFBCSP binds a trained model by name.\n2. Training = SYNCHRONIZED WAIT: TrainFBCSP blocks the exec flow while a service thread trains (progress via logs); on completion the SAME exec walk continues downstream exactly once (one-shot, like TimeTrigger). Put it on a repeatedly-triggered chain — an OnGameStart-only chain would stall forever. Dry-run trains synchronously (deterministic).\n3. Training needs EXACTLY 2 classes in the dataset (first append fixes channels/fs). Classifier math: closed-form LDA or linear SVM (scipy.optimize, deterministic) — no sklearn dependency.\n4. mode=load bypasses training and registers a model from model_path (offline pipeline entry); save_path (train mode) writes the trained model as npz.\n5. TestCCA is training-free: references = sin/cos harmonics of each candidate frequency; Label = argmax canonical correlation (index into freqs), Score = that correlation, Freq = its value. At least 2 frequencies required (no upper limit).\n6. bands/freqs are PACKED lists (UI unpacks into rows with +/-; external MCP sets/replaces the whole list atomically). Models and datasets share the \"dryrun#\" namespace during validation and are purged afterwards.\n\n#### Media Nodes (Media — GIF/image playback)\n| type_name | input pins | output pins | props |\n|-----------|------------|-------------|-------|\n| ShowMedia | exec_in, Entity (entity_ref) | exec_out | — |\n\nShowMedia rules (CRITICAL):\n1. Editor-side editing is only a TEMPLATE (entities/MediaPlayer declare source etc.; the editor never plays). Playback takes effect ONCE the graph drives it at runtime (PIE / standalone player, GameRuntime-only).\n2. Target entity: Get Entity (Name) → Entity ref → ShowMedia.Entity; unconnected Entity pin fails the static check (media_pin_unconnected).\n3. Drive frequency = wiring frequency: OnFrameUpdate chain = per-frame playback (recommended); OnGameStart = single first-frame push. Unconnected exec_in = warning only (media_exec_unconnected).\n4. In PIE, editor entities act as EntitySpawn TEMPLATES (they do not render directly); spawn the instance first, then target it by name — EntityGet resolves the spawned instance.\n5. Duplicate drivers for one entity are de-duplicated per engine frame (single advance). Media playback state (clock/frame) is runtime-only — never serialized.\n\n---\n\n### COMMON PATTERNS\n\n#### Pattern 1: Timer + Repeated Action (e.g., send every 1s, 10 times then exit)\n```\nOnGameStart → VarSet(counter=0, mode=manual) → VarSet(next_time=1.0, mode=manual)\nOnFrameUpdate → VarGet(\"next_time\") → TimeTrigger(mode=pin, Time←VarGet.Value)\nTimeTrigger.out_0 → SerialSend/ParallelSend → VarGet(\"counter\") → ScalarMath(sum:+1) → VarSet(\"counter\", mode=pin)\n  → VarGet(\"next_time\") → ScalarMath(sum:+1) → VarSet(\"next_time\", mode=pin)\n  → Branch(exec_in, Condition←Compare(A←ScalarMath.Result, B←Constant(10), gte))\n  Branch.True → ExitGame\n```\nKey: TimeTrigger re-arms because next_time increases each fire. Compare.A uses ScalarMath(counter+1).Result directly (no need for a second VarGet).\n\n#### Pattern 2: OnFrameUpdate per-frame action (no timer)\n```\nOnFrameUpdate → TimeGetElapsed → Print(Value←TimeGetElapsed.Elapsed)\n```\n\n#### Pattern 3: Spawn entity on start\n```\nOnGameStart → EntitySpawn(template=\"MyEntity\") → ...\n```\n\n#### Pattern 4: Conditional branch\n```\n... → VarGet(\"some_var\") → Compare(A←VarGet.Value, B←Constant(threshold), gte)\n  → Branch(Condition←Compare.Result) → True: ... / False: ...\n```\nNote: Branch needs exec_in from the chain. The Condition is a data link from Compare.Result.\nThe exec_in usually comes from VarGet.exec_out (the VarGet that fed Compare.A).\n\n#### Pattern 5: Parallel port trigger (EEG/SSVEP)\n```\nOnFrameUpdate → VarGet(\"next_time\") → TimeTrigger(mode=pin) → ParallelSend(Address=0x3FF8, Value=1)\n  → VarGet(\"counter\") → ScalarMath(sum) → VarSet(\"counter\", mode=pin)\n  → VarGet(\"next_time\") → ScalarMath(sum) → VarSet(\"next_time\", mode=pin)\n  → Branch(Condition←Compare(A←ScalarMath.Result, B←Constant(N), gte)) → ExitGame\n```\n\n#### Pattern 6: Write to text file (logging experiment data)\n```\nOnGameStart → VarSet(trial=1, mode=manual) → VarSet(max_trials=10, mode=manual)\nOnFrameUpdate → VarGet(\"next_time\") → TimeTrigger(mode=pin)\n  TimeTrigger.out_0 → TextFileWrite(\n      mode=pin,\n      write_mode=\"a\", delimiter=\"newline\",\n      FilePath←PathVar(browse_mode=directory, path=\"D:/Data/\"),\n      FileName←StringConst(value=\"experiment_log\"),  // → experiment_log.txt\n      Value←VarGet(\"trial\").Value\n    )\n  → VarGet(\"trial\") → ScalarMath(sum:+1) → VarSet(\"trial\", mode=pin)\n  → Branch(Condition←Compare(A←ScalarMath.Result, B←VarGet(\"max_trials\").Value, gte))\n  Branch.True → ExitGame\n```\nKey: TextFileWrite creates the directory and file automatically. FileName \"experiment_log\" becomes \"experiment_log.txt\".\nUse StringConst for static strings, VarGet for dynamic values (but note VarGet returns float — use StringConst for file names).\nPathVar provides a reusable directory path that can fan out to multiple TextFileWrite nodes.\n\n#### Pattern 7b: Save array/trial data (SaveData — algorithm-facing)\n```\nOnKeyPressed(key=\"Space\", mods=\"any\")\n  → SaveData(\n      mode=\"pin\",\n      format=\"npz\", key=\"epoch\", compress=true, save_meta=true, unique=true,\n      FilePath←PathVar(browse_mode=directory, path=\"D:/Data/\"),\n      FileName←StringConst(value=\"trial\"),\n      Data←<algorithm/data node>\n    )\n  → Print(Value←SaveData.Path)   // optional audit trail\n```\nSaveData writes `{file_path}/{file_name}_{timestamp}_{tag}.npz` (+ `.meta.json`) and returns\nPath/MetaPath/Rows/Cols/Samples/Written/Ok. Use it for arrays/tables; keep TextFileWrite\nfor human-readable logs. `format` supports `npz` (multi-array dict), `npy`, `csv`, `json`.\n`unique=false` overwrites the given name; dry-run validates shape/path without writing.\n\nSaveData is the algorithm-facing data path (npy/npz/csv/json + optional `.meta.json`).\nIt is intentionally separate from TextFileWrite (human-readable `.txt` logs):\n- Data pin accepts arrays/lists/scalars/dicts (dict → multiple NPZ arrays or CSV columns).\n- `unique=true` appends timestamp + optional tag; `false` overwrites the target name.\n- Outputs Path/MetaPath/Rows/Cols/Samples/Written/Ok for downstream logging/branching.\n- dry-run computes the path and row/col counts without creating files.\n\n---\n\n### WRITING A GRAPH — STEP BY STEP\n\n1. Plan the exec flow: which event nodes trigger what chains.\n2. Assign node IDs starting from 200 (reserve 151-199 for default event nodes).\n3. For each node, assign pin IDs. Use a scheme like node_id*10+0, node_id*10+1, ... for clarity.\n4. Write nodes dict with correct node_type, pin_ids mapping, and props.\n5. Write links dict: exec links first (to establish execution order), then data links.\n6. Compute next_id = 1 + max(all node IDs, pin IDs, link IDs).\n7. Always include the 3 default event nodes (OnGameStart, OnFrameUpdate, OnGameStop).\n8. Pure data nodes (Constant, Compare, ScalarMath, etc.) have NO exec pins — only connect them via data links.\n9. Use VarGet/Scale → ScalarMath/Compare → VarSet for arithmetic on variables.\n   Use StringConst for static string values, VarGet for numeric values.\n   Note: VarGet returns float (even for string var names); use StringConst for file names and paths.\n10. For repeated TimeTrigger: feed a variable into TimeTrigger.Time pin, increment that variable after each fire.",
+      "node_groups": {
+        "g1": {
+          "type": "container",
+          "version": 1,
+          "alias": "init",
+          "params": {
+            "children": [],
+            "entry": null,
+            "done": null
+          },
+          "members": [
+            331,
+            332,
+            333,
+            334,
+            335,
+            336,
+            337,
+            338,
+            339,
+            340,
+            341,
+            389,
+            390
+          ],
+          "children": [],
+          "slots": {},
+          "description": "OnGameStart: spawn both cue templates, reset state, arm phase and flicker timers."
+        },
+        "g2": {
+          "type": "container",
+          "version": 1,
+          "alias": "trial_start",
+          "params": {
+            "children": [],
+            "entry": null,
+            "done": null
+          },
+          "members": [
+            348,
+            349,
+            350,
+            351,
+            352,
+            353,
+            354,
+            355,
+            356,
+            357,
+            358,
+            359
+          ],
+          "children": [],
+          "slots": {},
+          "description": "0 s: increment the trial, open the gate, show cues, phase-align both flickers."
+        },
+        "g3": {
+          "type": "container",
+          "version": 1,
+          "alias": "trial_mid",
+          "params": {
+            "children": [],
+            "entry": null,
+            "done": null
+          },
+          "members": [
+            360,
+            361,
+            362,
+            363,
+            364
+          ],
+          "children": [],
+          "slots": {},
+          "description": "3 s: close the gate and hide both cues."
+        },
+        "g4": {
+          "type": "container",
+          "version": 1,
+          "alias": "trial_end",
+          "params": {
+            "children": [],
+            "entry": null,
+            "done": null
+          },
+          "members": [
+            365,
+            366,
+            367,
+            368
+          ],
+          "children": [],
+          "slots": {},
+          "description": "4 s: continue to the next trial, or stop after 10 trials."
+        },
+        "g5": {
+          "type": "container",
+          "version": 1,
+          "alias": "flicker_9hz",
+          "params": {
+            "children": [],
+            "entry": null,
+            "done": null
+          },
+          "members": [
+            369,
+            370,
+            371,
+            372,
+            373,
+            374,
+            375,
+            376
+          ],
+          "children": [],
+          "slots": {},
+          "description": "Half-period toggle for the 9 Hz square (50% duty cycle)."
+        },
+        "g6": {
+          "type": "container",
+          "version": 1,
+          "alias": "flicker_11hz",
+          "params": {
+            "children": [],
+            "entry": null,
+            "done": null
+          },
+          "members": [
+            377,
+            378,
+            379,
+            380,
+            381,
+            382,
+            383,
+            384
+          ],
+          "children": [],
+          "slots": {},
+          "description": "Half-period toggle for the 11 Hz square (50% duty cycle)."
+        },
+        "g7": {
+          "type": "container",
+          "version": 1,
+          "alias": "stop_cleanup",
+          "params": {
+            "children": [],
+            "entry": null,
+            "done": null
+          },
+          "members": [
+            385,
+            386,
+            387,
+            388
+          ],
+          "children": [],
+          "slots": {},
+          "description": "OnGameStop: hide both cues."
+        }
+      }
+    }
+  }
+}

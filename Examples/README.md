@@ -6,6 +6,7 @@
 |---|---|---|
 | `MI/MI.myproj` | 左右手运动想象 | `scenes/MI.scene` |
 | `RestingState/RestingState.myproj` | 静息态（睁眼/闭眼） | `scenes/RestingState.scene` |
+| `SSVEP/SSVEP.myproj` | **二分类 SSVEP**：左 9 Hz / 右 11 Hz 方块，5 s 预等待 + 10×(3 s 刺激 + 1 s 静息) | `scenes/SSVEP.scene` |
 | `SerialPulse/SerialPulse.myproj` | **每 1 s 串口发码，1..10 循环**（最小可运行链路） | `scenes/SerialPulse.scene` |
 | `ParallelPulse/ParallelPulse.myproj` | **每 1 s 并口发码，1..10 循环**（最小可运行链路） | `scenes/ParallelPulse.scene` |
 | `UIShowcase/UIShowcase.myproj` | **运行期 UI 组件全清单**（Canvas/Panel/Label/Button 变体 + 退出确认对话柜） | `scenes/UIShowcase.scene` |

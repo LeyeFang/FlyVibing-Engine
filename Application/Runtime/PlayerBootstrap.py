@@ -275,12 +275,15 @@ def resolve_window_mode(session: PlayerSession) -> str:
 
 
 def dry_run(source: str, frames: int = 0, verbose: bool = False,
-            dt: float = 0.0) -> int:
+            dt: float = 0.0, realtime: bool = False,
+            allow_long: bool = False) -> int:
     """无头自检: 工程/场景加载 + 静态校验 (+ 可选假时间干跑)。
 
     Args:
         frames: fake-time 模拟帧数（0 = 跳过 L2 干跑）。
-        dt:     每帧 fake-time 步长（秒; 0 = 引擎默认 1/60）。
+        dt:     每帧目标步长（秒; 0 = 引擎默认 1/60）。
+        realtime: True = wall-clock 实速干跑（暴露调度抖动）。
+        allow_long: realtime 超过 10 s 时必须显式开启。
 
     Returns:
         退出码（0=通过）
@@ -351,7 +354,8 @@ def dry_run(source: str, frames: int = 0, verbose: bool = False,
             print(f"  ! {e['message']}")
 
     if frames > 0:
-        options = {"frames": frames, "verbose": verbose}
+        options = {"frames": frames, "verbose": verbose,
+                   "realtime": realtime, "allow_long": allow_long}
         if dt and dt > 0:
             options["dt"] = dt
         report = run_validation(scene_json, options)
@@ -365,11 +369,16 @@ def dry_run(source: str, frames: int = 0, verbose: bool = False,
                 print(f"  x {e}")
         else:
             rt = report["runtime"]
+            tb = report.get("timebase") or {}
             print(
                 f"[Player] Dry-run: {rt['frames_simulated']} frames "
-                f"({report['options']['dt']} s/frame), "
+                f"({report['options']['dt']} s/frame, {tb.get('mode', 'fake')}), "
                 f"{rt['total_events']} side-effect events"
             )
+            print(f"[Player] Timebase: {tb.get('fps')} fps target; "
+                  f"modes={tb.get('modes')}; {tb.get('hint')}")
+            if tb.get("warning"):
+                print(f"[Player] ! {tb['warning']}")
 
     print("=" * 60)
     if failures == 0:

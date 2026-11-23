@@ -8,6 +8,7 @@
 特性:
   - 无 print 副作用 — 全部事件走向结构化日志 (收集器)
   - 确定性: 固定 dt (默认 1/60) + 固定随机种子 (默认 0, 重置 evaluators.math 全局 RNG)
+  - 双时基: realtime=False→fake-time 确定性; realtime=True→wall-clock 实速（暴露调度抖动）
   - 取消支持: cancel_event 帧间检查
   - 会话隔离: 干跑中的设备会话 (SigGen 等) 统一 "dryrun#" 前缀, 结束后自动清理
   - 进度回调: progress_cb(frame, frames)
@@ -16,6 +17,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from collections import Counter
 from typing import Any, Callable
 
@@ -27,6 +29,7 @@ from .checks import extract_graph_data
 DRY_RUN_SESSION_PREFIX = "dryrun#"
 DEFAULT_FRAMES = 360          # 6s @ 60fps
 DEFAULT_DT = 1.0 / 60.0
+MAX_REALTIME_SECONDS = 10.0   # realtime 干跑默认上限，防止误跑长时间
 
 
 class _LogCollector:
@@ -201,12 +204,45 @@ def _cleanup_dry_sessions() -> list[str]:
     return removed
 
 
+def _timebase_block(mode: str, step: float, frames: int, duration: float,
+                    seed: int, measured: dict | None) -> dict:
+    fps = round(1.0 / step, 3) if step else 0.0
+    if mode == "realtime":
+        hint = (f"wall-clock 实速（目标 {fps:.1f} fps，含调度抖动，不含 GPU/渲染抖动）；"
+                "确定性基线用 fake-time")
+    else:
+        hint = (f"fake-time 确定性步进 @ {fps:.1f} fps（不含任何抖动）；"
+                "帧抖动/调度边界请用 realtime 或 PIE 复测")
+    block = {
+        "mode": mode,
+        "fps": fps,
+        "dt": step,
+        "frames": int(frames),
+        "duration": round(float(duration), 6),
+        "seed": int(seed),
+        "modes": ["fake", "realtime"],
+        "hint": hint,
+    }
+    if measured:
+        block["measured"] = measured
+    if mode == "fake" and fps and fps < 120.0:
+        block["warning"] = (
+            f"fake-time {fps:.1f} fps 可能把高频信号量化成假危险；"
+            "结论请用 realtime 或更高 fps 复测"
+        )
+    elif mode == "realtime":
+        block["warning"] = "realtime 只含进程调度抖动，不含 GPU/渲染抖动；渲染级问题需 PIE 复测"
+    return block
+
+
 def run_dry_run(
     graph_data: dict,
     *,
     frames: int = DEFAULT_FRAMES,
     dt: float = DEFAULT_DT,
     seed: int = 0,
+    realtime: bool = False,
+    allow_long: bool = False,
     progress_cb: Callable[[int, int], None] | None = None,
     cancel_event: threading.Event | None = None,
 ) -> dict:
@@ -214,9 +250,11 @@ def run_dry_run(
 
     Args:
         graph_data: 裸 graph dict / scene JSON（extract_graph_data 兼容三种格式）。
-        frames:     模拟帧数（fake-time）。
-        dt:         每帧时间步长（秒）。
+        frames:     模拟帧数。
+        dt:         每帧目标时间步长（秒）。
         seed:       随机种子（干跑开始前重置全局 RNG）。
+        realtime:   True = wall-clock 实速步进；False = fake-time 确定性。
+        allow_long: realtime 超过 MAX_REALTIME_SECONDS 时必须显式开启。
         progress_cb: 每 10 帧 + 结束时回调 (frame, frames)。
         cancel_event: 置位后帧间退出。
 
@@ -241,6 +279,7 @@ def run_dry_run(
         "cancelled": False,
         "exit_game_frame": None,
         "killed_sessions": [],
+        "timebase": {},
     }
 
     graph = extract_graph_data(graph_data)
@@ -266,6 +305,14 @@ def run_dry_run(
     _seed_rng(seed)
     frame_count = max(0, int(frames))
     step = float(dt) if dt and float(dt) > 0 else DEFAULT_DT
+    timebase_mode = "realtime" if realtime else "fake"
+    if realtime and frame_count * step > MAX_REALTIME_SECONDS and not allow_long:
+        out["errors"].append(
+            f"realtime 干跑约 {frame_count * step:.1f}s，超过 {MAX_REALTIME_SECONDS:.0f}s；"
+            "需显式 allow_long=True"
+        )
+        out["timebase"] = _timebase_block(timebase_mode, step, 0, 0.0, seed, None)
+        return out
 
     def _trigger(event_type: str) -> Exception | None:
         try:
@@ -286,13 +333,34 @@ def run_dry_run(
         completed = 0
         scan_from = 0
         exit_frame: int | None = None
+        clock = time.perf_counter
+        wall_start = clock()
+        next_deadline = wall_start
+        prev_tick = wall_start
+        dt_samples: list[float] = []
+        overruns = 0
         for frame in range(1, frame_count + 1):
             if cancel_event is not None and cancel_event.is_set():
                 out["cancelled"] = True
                 break
 
-            ctx.elapsed_time += step
-            ctx.delta_time = step
+            if realtime:
+                next_deadline += step
+                delay = next_deadline - clock()
+                if delay > 0:
+                    time.sleep(delay)
+                else:
+                    overruns += 1
+                    next_deadline = clock()
+                now = clock()
+                actual_dt = max(0.0, now - prev_tick)
+                prev_tick = now
+                dt_samples.append(actual_dt)
+                ctx.elapsed_time = now - wall_start
+                ctx.delta_time = actual_dt
+            else:
+                ctx.elapsed_time += step
+                ctx.delta_time = step
             collector.set_frame(frame)
 
             err = _trigger("OnFrameUpdate")
@@ -318,8 +386,31 @@ def run_dry_run(
                 except Exception:  # noqa: BLE001 — 进度回调失败不影响干跑
                     pass
 
+        loop_end = clock()
         out["frames_simulated"] = completed
         out["exit_game_frame"] = exit_frame
+        measured = None
+        if realtime and dt_samples:
+            ordered = sorted(dt_samples)
+
+            def _pick(q: float) -> float:
+                idx = min(len(ordered) - 1, max(0, int(round(q * (len(ordered) - 1)))))
+                return ordered[idx]
+
+            measured = {
+                "fps": round(len(dt_samples) / max(1e-9, sum(dt_samples)), 3),
+                "dt_ms": {
+                    "min": round(ordered[0] * 1000.0, 3),
+                    "p50": round(_pick(0.50) * 1000.0, 3),
+                    "p95": round(_pick(0.95) * 1000.0, 3),
+                    "max": round(ordered[-1] * 1000.0, 3),
+                },
+                "overruns": overruns,
+            }
+        duration = (loop_end - wall_start) if realtime else completed * step
+        out["timebase"] = _timebase_block(
+            timebase_mode, step, completed, duration, seed, measured
+        )
 
         # ── OnGameStop（含被取消/失败路径 — 清理语义与真实运行一致） ──
         err = _trigger("OnGameStop")

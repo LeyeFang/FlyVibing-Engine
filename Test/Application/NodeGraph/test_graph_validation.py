@@ -160,6 +160,27 @@ def test_run_validation() -> None:
 # 3. ValidationService（任务流）
 # ════════════════════════════════════════════════════════════════
 
+def test_timebase() -> None:
+    print("── 2b. 时基（fake / realtime） ──")
+    rep = run_validation(_good_graph(), {"frames": 5, "dt": 1.0 / 240.0})
+    tb = rep.get("timebase") or {}
+    check("fake timebase mode", tb.get("mode") == "fake", detail=str(tb))
+    check("fake fps=240", abs(float(tb.get("fps") or 0) - 240.0) < 0.5, detail=str(tb))
+    check("timebase 声明两种模式", tb.get("modes") == ["fake", "realtime"], detail=str(tb))
+
+    rep2 = run_validation(_good_graph(), {"frames": 5, "dt": 1.0 / 240.0, "realtime": True})
+    tb2 = rep2.get("timebase") or {}
+    check("realtime mode", tb2.get("mode") == "realtime", detail=str(tb2))
+    check("realtime measured fps", float((tb2.get("measured") or {}).get("fps") or 0) > 0,
+          detail=str(tb2))
+    check("realtime 渲染抖动提示", "PIE" in (tb2.get("warning") or ""), detail=str(tb2))
+
+    long_rep = run_validation(_good_graph(),
+                              {"frames": 3000, "dt": 1.0 / 240.0, "realtime": True})
+    check("realtime 长跑保护", any("allow_long" in e for e in long_rep["runtime"]["errors"]),
+          detail=str(long_rep["runtime"]["errors"][:2]))
+
+
 def _wait_finish(svc, task_id: int, timeout: float = 20.0) -> str:
     deadline = time.monotonic() + timeout
     state = "running"
@@ -209,6 +230,7 @@ def main() -> int:
     print("=" * 62)
     test_static()
     test_run_validation()
+    test_timebase()
     test_service()
     print("-" * 62)
     total = _RESULTS["pass"] + _RESULTS["fail"]

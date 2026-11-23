@@ -1561,8 +1561,11 @@ class LiveCommandServer:
 
         options = {
             "frames": args.get("frames"),
+            "dt": args.get("dt"),
             "verbose": args.get("verbose"),
             "seed": args.get("seed"),
+            "realtime": args.get("realtime"),
+            "allow_long": args.get("allow_long"),
         }
         result = get_service().start(graph, options)
         result["source"] = source

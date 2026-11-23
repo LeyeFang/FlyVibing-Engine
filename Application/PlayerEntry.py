@@ -39,6 +39,12 @@ def main() -> int:
                              "运行: 墙钟运行时长（秒; 性能统计用这个）")
     parser.add_argument("--dt", type=float, default=0.0,
                         help="干跑: fake-time 步长（秒; 默认 1/60, 240Hz 用 0.0041666667）")
+    parser.add_argument("--fps", type=float, default=0.0,
+                        help="干跑: 按 fps 指定步长（--dt 优先; 默认 60）")
+    parser.add_argument("--realtime", action="store_true",
+                        help="干跑: wall-clock 实速（暴露调度抖动; 默认 fake-time）")
+    parser.add_argument("--allow-long", action="store_true",
+                        help="干跑: 允许 realtime 超过 10 s（默认拒绝）")
     parser.add_argument("--verbose", action="store_true",
                         help="干跑逐节点追踪")
     parser.add_argument("--stats-json", default="",
@@ -50,12 +56,13 @@ def main() -> int:
     from Application.Runtime import PlayerBootstrap
 
     if args.dry_run:
-        dt = args.dt if args.dt > 0 else (1.0 / 60.0)
+        dt = args.dt if args.dt > 0 else (1.0 / args.fps if args.fps > 0 else 1.0 / 60.0)
         frames = int(args.frames)
         if args.seconds > 0:
             frames = max(1, int(args.seconds / dt + 0.999999))
         return PlayerBootstrap.dry_run(
-            args.source, frames=frames, verbose=args.verbose, dt=dt)
+            args.source, frames=frames, verbose=args.verbose, dt=dt,
+            realtime=bool(args.realtime), allow_long=bool(args.allow_long))
     return PlayerBootstrap.run(
         args.source, max_frames=args.frames, max_seconds=args.seconds,
         stats_json=(args.stats_json or None),

@@ -215,15 +215,39 @@ class ExtensionUI:
             return True
         return False
 
+    # ── 节点卡片自定义控件注册（动态注册，随 purge 回收） ────────
+
+    def register_node_widget(self, node_type: str, draw_fn) -> str:
+        """为本扩展的节点类型注册自定义卡片内联控件（不能覆盖核心或其他扩展控件）。"""
+        from Application.Editor.UI.panels.node_editor.widgets.core import (
+            register_extension_widget,
+        )
+        register_extension_widget(self._ext_id, node_type, draw_fn, source="runtime")
+        return str(node_type)
+
+    def unregister_node_widget(self, node_type: str) -> bool:
+        """注销本扩展经 `register_node_widget` 注册的卡片控件。"""
+        from Application.Editor.UI.panels.node_editor.widgets.core import (
+            unregister_extension_widget,
+        )
+        return unregister_extension_widget(self._ext_id, node_type)
+
     # ── 宿主保险丝（ExtensionManager 卸载路径调用） ───────────────
 
     @classmethod
     def purge(cls, ext_id: str) -> None:
-        """移除某扩展的全部已注册窗口（on_disable/on_unload 后由管理器调用）。"""
+        """移除某扩展的全部已注册窗口与动态节点控件（on_disable/on_unload 后由管理器调用）。"""
         from Application.Editor.UI.UIManager import UIManager
         for panel in list(UIManager._panels):
             if isinstance(panel, ExtensionPanel) and panel.ext_id == ext_id:
                 UIManager.unregister(panel)
+        try:
+            from Application.Editor.UI.panels.node_editor.widgets.core import (
+                unregister_extension_widgets,
+            )
+            unregister_extension_widgets(ext_id, include_discovered=False)
+        except Exception:  # noqa: BLE001 — 无节点编辑器环境降级
+            pass
 
     @classmethod
     def show_all(cls, ext_id: str) -> None:

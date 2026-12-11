@@ -1,3 +1,5 @@
+> **已归档（2026-12-01）**：原位于 Doc/Dev/roadmap_next.md，以下内容保留作历史参考。T/M/G 主体能力已落地，后续版本主线由 Doc/Dev/roadmap_1.2.md 接替。
+
 # 下一步愿景蓝图（待联合评估 — 草案 v1）
 
 > 状态：**草案（2026-10-05）**，未开工。三章独立可评估、可裁剪；每章含 现状实证 / 功能归属 / 依赖选择 / 里程碑。
@@ -149,7 +151,7 @@
   `MediaRuntime`（解码/时钟/纹理协调, logic 线程 tick）+ `TextureUpdateCommand` 命令链 +
   `CreateTextureFromArray` + 单一注册修复（`ensure_defaults` 死代码激活）。
 - 验收：core `test_gif_clip` 17/17；实机 e2e 三连抓帧动画实锤（5753/8856 px 区域变化）；
-  `Examples/meme_gif_2d.scene` 存档 + 重载往返完整。协议: `media_protocol.md`。
+  `Test/TestProject/Test/scenes/meme_gif_2d.scene` 存档 + 重载往返完整。协议: `media_protocol.md`。
 - 剩余：fit contain/cover（材质 UV）、动态纹理引用释放（场景频繁重载时）、
   MediaPlayer 模板组件白名单通用化评估；后续 M2 音频 → M3 视频+触发对齐 → M4 打包评测。
 

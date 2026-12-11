@@ -1,8 +1,8 @@
 # 1.2 路线图 — 范围、顺序与决策（2026-11-11 立项）
 
 > **性质**: 规划文档（`*_plan` 类，正文留在引擎仓）。
-> **上游**: `node_graph_optimization_plan.md`（2026-11-10）、`scheduler_plan.md`、
-> `thread_ownership_plan.md`、`export_distribution_plan.md`（已落地）、
+> **上游**：`node_graph_optimization_plan.md`（2026-11-10）、`scheduler_plan.md`、
+> `thread_ownership_plan.md`、`export_distribution_protocol.md`（已落地）、
 > `crossplatform_plan.md`（2026-10-11）。
 > **本文所有"实测"均来自代码核对或当日运行数据，不引用估算。**
 
@@ -38,7 +38,7 @@
 |---|---|
 | 它是**维护负债** | `RendererType.ZenGL` 是个没有归属的第二后端；`EditorHost.init()` 的默认值写的是 `'ZenGL'`，实际走 OpenGL —— 接手者第一眼就会被误导 |
 | 它**污染公共层** | `VertexLayout.to_zengl_format()/to_zengl_locations()` 被 `to_gl_attribs()` 和 `get_active_locations()` 调用（`VertexLayout.py:117,132`）—— 想删 ZenGL 必须先拆这层耦合 |
-| 它**没有回归覆盖** | `Doc/Dev/test_nodes` 的相关条目已不存在；`test_map_todo.md` 明确写"Vulkan/ZenGL 为 WIP，不承诺覆盖" |
+| 它**没有回归覆盖** | `Doc/Dev/test_nodes` 的相关条目已不存在；`archive/test_map_todo.md` 明确写"Vulkan/ZenGL 为 WIP，不承诺覆盖" |
 | 它**挡 1.2 的多线程** | 每个后端各一套资源管理器 + MRO 拼装，任何"命令队列/并行提交"改动都要维护两份 |
 | 它**挡 mac 适配** | `zengl` 50 KB 原生扩展；mac 基线已决定走 GIL 版，多一个原生依赖多一份风险 |
 
@@ -155,16 +155,17 @@
 
 ## 2. 扩展线程 + 引擎瘦身
 
-### 2.1 现状（代码核对）
+### 2.1 现状（代码核对，2026-12-01 Phase A 更新）
 
 | 件 | 状态 |
 |---|---|
-| `Application/Core/ThreadRegistry.py` | ✅ 已有 `register/heartbeat/unregister/snapshot`，Core 层、GUI 无关 |
-| `ctx.threads` | ❌ `Core/Extension/ExtensionContext.py:41` 仍是 `self.threads = None`（标 M2） |
-| `ctx.jobs` | ❌ 同上 `None` |
-| 进程内扩展线程 | 4 处：SPD `spd-io`、VirtualDevice `eeg-*-service`、BCI `bci-*`、本地夹具 `acq-imp-*` |
+| `Application/Core/ThreadRegistry.py` | ✅ 已有 `register/heartbeat/unregister/mark_orphan/snapshot`，Core 层、GUI 无关 |
+| `ctx.threads` | ✅ **已落地（Phase A）**：`Core/Extension/ExtensionThreads.py`（`spawn_io` / `submit` / C1 协作取消与孤儿释放 / C2 故障隔离 / C3 `{ext_id}:{name}` 归因 / 官方硬限+三方告警），`ExtensionManager` 自动注入与卸载回收 |
+| `ctx.docs` / `ExtensionDocsRegistry` | ✅ **已落地（Phase A）**：`Core/Extension/ExtensionDocs.py`（加载期从 manifest `docs` / `AGENT.md` / pack `rules` 自动注入，L0 索引 + L1 按需读取，Live op `extension.docs` 供内置/外置 Agent 消费） |
+| `ctx.jobs` | ⏸ 已由 `ctx.threads.submit()` 统一承接（无需重复门面） |
+| 进程内扩展线程 | ✅ 官方 3 处（SPD `spd-io`、VirtualDevice `eeg-*-service`、BCI `bci-*`）已全部迁移至 `ExtensionThreadManager`；AST 守卫 R4 已锁定 `Application/Functions/**` 零裸 `Thread(` |
 | 进程外 | 夹具后端已在 sidecar（`Popen` 管理）→ **不动** |
-| 引擎侧缺陷 | `spd-io` 在零设备节点的图上照样启动（P0-F，见 `product_todo §11.7`） |
+| 引擎侧缺陷 | `spd-io` 在零设备节点的图上照样启动（P0-F，暂缓，与 Must #1 一起处理） |
 
 ### 2.2 新发现：成品加载节点，但不加载扩展对象
 
@@ -196,29 +197,25 @@
 
 > 契约一句话：**扩展可以不好用，但不能让宿主编不了整体退出。**
 
-### 2.4 落地顺序
+### 2.4 落地顺序（Phase A 已完成 ③④⑤）
 
 ```
-① P0-F  spd-io 改条件启动（needs_device_io / 场景设备类型判定）
-② P0    成品 runtime 契约定稿（A/B/C）—— ③ 的范围取决于它
-③ P0    ctx.threads 托管层：spawn_io / submit / stop_all + 强制 "{ext}:{name}"
-④ P1    迁移 一次性任务 → 薄桥 → SPD（最重）
-⑤ P1    AST 守卫：Application/Functions/** 不得出现裸 threading.Thread(
+① P0-F  spd-io 改条件启动（needs_device_io / 场景设备类型判定）—— ⏸ 随 Must #1 暂缓
+② P0    成品 runtime 契约定稿（A/B/C）—— ✅ B + C 并存（节点优先 + 清单显式声明）
+③ P0    ctx.threads 托管层：spawn_io / submit / stop_all + 强制 "{ext}:{name}" —— ✅ 已落地（Phase A）
+④ P1    迁移 一次性任务 → 薄桥 → SPD（最重）—— ✅ 官方 3 处已全部迁入 ExtensionThreadManager
+⑤ P1    AST 守卫：Application/Functions/** 不得出现裸 threading.Thread( —— ✅ 已落地（test_thread_boundary.py R4）
 ```
 
-### 2.5 「清理引擎」的具体清单（已扫过，不是泛泛而谈）
+### 2.5 「清理引擎」的具体清单（全部已收口 ✅）
 
-| 项 | 现状 | 动作 |
+| 项 | 现状 | 结果 |
 |---|---|---|
-| `Core → Functions` 反向依赖 | **0 处** ✅ | 保持，加守卫钉住 |
-| `Editor → Functions` 反向依赖 | **1 处**：`LiveCommandServer.py:400` → `VirtualDevice.save_record` | 改走扩展 op |
-| `Core/DeviceRegistry.py` | SPD 已自持台账、过渡期整体委托 core | **删 core 份**（SPD 自动接管）—— 瘦身最大一块 |
-| `Core/NodeGraph/graph_rules.py` | **33 KB**，含设备族 IO 规则表，11-09 又为 prefix/suffix 扩了一次 | 设备族规则抽到扩展侧（通用 `pin_visibility` 机制），core 只留**协议** |
-| `Core/NodeGraph/graph_constraints.py` | 23 KB | 同上一起看 |
-
-> `graph_rules` + `graph_constraints` 合计 **57 KB**，占 `NodeGraph` 目录约 1/3，
-> 是"设备语义泄漏进 core"的着陆点。**最值得动，也最容易动出回归** ——
-> 必须先有契约守卫再动。
+| `Core → Functions` 反向依赖 | **0 处** ✅ | 保持，`test_extension_coupling_inventory.py` §1 锁死 |
+| `Editor → Functions` 反向依赖 | **0 处** ✅ | 已改走扩展能力/op |
+| `Core/DeviceRegistry.py` | **已删除** ✅ | Core 只保留中立凭据 `Core/DeviceAliases.py` |
+| `Core/NodeGraph/graph_rules.py` | **已解耦（Phase A）** ✅ | 扩展规则迁入各扩展 `node_pack.py["rules"]`，由 `ExtensionDocsRegistry` 动态拼装（D 类清零） |
+| `Core/NodeGraph/graph_constraints.py` | **已解耦（Phase A）** ✅ | 改写为纯 pack 驱动通用约束引擎，扩展规则声明在 `node_pack.py["constraints"]` |
 
 ---
 
@@ -492,9 +489,9 @@ shader 版本号（半天）→ 全 GL 回归（1 天）→ mac 上补 GLFW coco
 
 | 档 | 内容 |
 |---|---|
-| **Must** | ⓿ ZenGL 全删（§0）✅ · ① 分相计时 ✅ ② 面板去浪费（事件驱动 + clipper） ③ FrameSync 解耦 ✅ ④ `ctx.threads` 托管层 + P0-F ⑤ 成品 runtime 契约定稿（A/B/C）✅ ⑥ DeviceRegistry 收尾 ✅ + `Editor→Functions` 那 1 处 ✅ · ⑦ **文件读写落点统一 ✅**（§6.2） · ⑧ **包扩展点（§6.3）** |
-| **Should** | ⑧ 帧快照流水线（P1） ⑨ SignalProcess 基座（Init/滤波/参考/SDFT + `ProcessorState`） ⑩ FBCCA + TRCA ⑪ shrinkage-LDA + Riemannian + CV |
-| **Could** | ⑫ 大规模图拐点测量 → 决定闭包链 ⑬ PerfHUD ⑭ GL 4.1 化实验分支 ⑮ 死链检测做成编辑器提示 ⑯ 按需 pick（见 §6.1） |
+| **Must** | ⓿ ZenGL 全删（§0）✅ · ① 分相计时 ✅ ② 面板去浪费（⏸ 随 Must #1 暂缓） ③ FrameSync 解耦 ✅ ④ `ctx.threads` 托管层 ✅（P0-F 随 Must #1 暂缓） ⑤ 成品 runtime 契约定稿（A/B/C）✅ ⑥ DeviceRegistry 收尾 ✅ + `Editor→Functions` 那 1 处 ✅ · ⑦ **文件读写落点统一 ✅**（§6.2） · ⑧ **包扩展点 + 加载期扩展文档注入 ✅（§6.3，44 → 0 清零）** |
+| **Should** | ⑧ 帧快照流水线（P1） ⑨ SignalProcess 基座（Init/滤波/参考/SDFT + `ProcessorState`） ⑩ FBCCA + TRCA ⑪ shrinkage-LDA + Riemannian + CV ⑫ **扩展热重载 ✅（§6.4：Phase B 已完成）** ⑬ **内置 Agent 工作空间（§6.6：ACP 桥接外部 CLI + 现代 Agent Harness 自建扩展，与外置工具链并存，Phase C）** ⑭ **面向 Agent 的实验范式 Benchy 基准评测（§6.7：定性/定量衡量上下文与耗时，Phase C）** |
+| **Could** | ⑫ 大规模图拐点测量 → 决定闭包链 ⑬ PerfHUD ⑭ GL 4.1 化实验分支 ⑮ 死链检测做成编辑器提示 ⑯ 按需 pick（见 §6.1） ⑰ **扩展 Example 按目录结构展开级联菜单 ✅（§6.5：Phase B 已完成）** ⑱ **全仓代码注释凝练化（§6.8：单文件职责声明，面向设计模式审查）** |
 | **Won't** | Vulkan · 运行时融合 · 并行图求值 · 常量折叠 · ICA（要 sklearn） · 多 GL 上下文 |
 
 ### 6.1 记着但按住：按需 pick
@@ -528,40 +525,65 @@ shader 版本号（半天）→ 全 GL 回归（1 天）→ mac 上补 GLFW coco
 
 守卫：`Test/Application/Core/test_data_paths.py`（38）。
 
-### 6.3 包扩展点（2026-11-14 立项，偿还 C/D 类耦合）
+### 6.3 包扩展点与加载期文档注入 ✅ 已完成（2026-12-01 Phase A，44 → 0 清零）
 
-**现状**：O9（运行时硬 import）与 B 类（扩展实现住 core）已清零；剩下的是
-"核心/编辑器**按扩展节点类型名**写死行为" ——
+**落地结果**：全部 44 处 C 类核心/编辑器硬编码引用及 D 类 `graph_rules.py` 扩展契约文本已通过真实扩展点迁回各自扩展包，无任何转移至新核心常量表的妥协。
 
-| 文件 | 引用数 | 归属 |
-|---|---|---|
-| `Core/NodeGraph/graph_constraints.py` | 19 | 设备池 / SigGen / Epoch / BCI |
-| `Editor/.../group_layout.py` | 7 | SigGen 5 + Serial/Parallel 2 |
-| `Editor/.../widgets/device_siggen.py` | 5 | SigGen |
-| `Editor/.../widgets/epoch.py` | 5 | Epoch |
-| `Editor/.../widgets/algorithm.py` | 4 | BCI |
-| `Editor/.../widgets/device_pool.py` | 3 | 设备池 |
-| `Editor/.../visible_pins.py` | 1 | Serial/Parallel |
-
-以及 D 类：`Core/NodeGraph/graph_rules.py` 里写死了各扩展族的节点语义（随每份 `.scene` 分发）。
-
-**为什么现在搬不动**：`node_pack.py` 只能声明 `pins / fields / evaluator / menu`，
-没有位置表达"我的引脚何时隐藏 / 我的 Init⇄Kill 必须配对 / 我的卡片要什么控件 /
-我的文档段是什么"。
-
-**要做的四个扩展点**（每个可独立交付、独立验收）：
-
-| 顺序 | 扩展点 | 吃掉的耦合 | 风险 |
+| 顺序 | 扩展点 | 吃掉的耦合 | 落地位置 |
 |---|---|---|---|
-| 1 | `pin_visibility` | `visible_pins.py` 1 处 | 低（纯声明 → 谓词） |
-| 2 | `constraints` | `graph_constraints.py` 19 处 | 中（涉及验证/删除级联语义） |
-| 3 | `widget` | 4 个 widget 文件 17 处 | 高（渲染，需 imgui 回归） |
-| 4 | `docs` | `graph_rules.py` 的 D 类 | 低 |
+| 1 | `docs` / `rules`（加载期文档注入） | D 类 `graph_rules.py` + `extension.docs` Live op | `Core/Extension/ExtensionDocs.py`、`ctx.docs`、4 官方 `extension.json["docs"]`、3 官方 `node_pack.py["rules"]`、三方 op 契约（82 → 83 ops） |
+| 2 | `pin_visibility` + `has_widget` | `visible_pins.py` 1 处 + `group_layout.py` 7 处（44 → 36） | `NodePackRegistry.visible_pins_for()` / `has_widget()`、`SerialParallelDevice` / `BCIAlgorithm` `node_pack.py` |
+| 3 | `constraints` | `graph_constraints.py` 19 处（36 → 17） | `NodePackRegistry.constraint_*()`、`graph_constraints.py` 纯 pack 驱动通用引擎、`VirtualDevice` / `BCIAlgorithm` `node_pack.py`、工具仓校验器 `#13` |
+| 4 | `node_widgets` / `ctx.ui.register_node_widget` | 4 个 widget 文件 17 处（17 → 0） | `widgets/core.py` 编辑器侧自动发现 + `ExtensionUI.register_node_widget()`、`VirtualDevice/node_widgets.py`、`BCIAlgorithm/node_widgets.py`（删除编辑器内 5 份旧文件） |
 
-**棘轮**：`Test/Application/Core/test_extension_coupling_inventory.py` 已登记基线 44，
-只许减少；任何新文件/计数变大立即 FAIL。搬完一项就把对应数字改小（或删行）。
+**棘轮守卫**：`Test/Application/Core/test_extension_coupling_inventory.py` 基线已锁死为 **0**（`0 code reference(s) in 0 file(s)`），新增守卫 `test_extension_threads.py` 与 `test_extension_docs.py`。
 
-**不要**用"把类型名挪进常量表"的方式糊过去 —— 那只改形态不改依赖。
+### 6.4 扩展热重载（单窗口迭代开发与工具配套）✅ 已完成（2026-12-01 Phase B）
+
+- **目标**：方便扩展开发者在**单编辑器窗口**内短周期、安全地修改并重载扩展代码，加快“改代码 → 验证面板 / 节点 / ops”的迭代节奏，减少整进程重启。
+
+| 维度 | 实际落地内容 |
+|---|---|
+| **引擎原子重载** | `ExtensionManager.reload(ext_id, *, force=False)`：PIE 运行/暂停门禁（始终拒绝）+ disabled 门禁 + manifest `reload.allow=false` / 原生 `.pyd`/`.so`/`.dll` 模块检测（默认拒绝，`force=True` 带 warning 放行）→ 面板逐窗口可见态快照 → `_unload`（协作回收 `extension` 作用域托管线程、`ctx.docs`、ops、pack、examples、UI、子进程）→ `NodePackRegistry.unregister_dir()` + `unregister_extension_widgets()` + `_purge_extension_modules()` 清理归属 `ext_dir` 的纯 Python `sys.modules` → 重读 `extension.json` → `reload_pack_file()` + `_load()` + `on_enable()` + `reload_extension_widgets()` → 恢复面板可见态 + `canvas.rehydrate_unknown()`；异常隔离为 `broken` 不崩溃编辑器 |
+| **安全边界规范** | 已写入 `extdev/extension_dev_protocol.md` §5 / §5.1 / §6 / §13，明确可安全热重载面、拒绝门禁与需重启边界，以及 `ctx.threads` 零泄漏契约 |
+| **外部接口与 UI** | 1. **Live op**（83 → 84 ops）：新增 `extension.reload`（`id`, `force=false`），同步登记 `LiveCommandServer.py`、工具仓 `ops.py` 与 `ui_protocol.md` §10；<br>2. **编辑器 UI**：`Settings ▸ Extensions` 每行新增 `Reload` 按钮，PIE 运行期自动禁用并显示中英文 i18n 状态回执；<br>3. **外部工具链**：`engine-editor-cli reload <id> [--dir] [--review/--no-review] [--force] [--watch]` 支持变更轮询防抖 + 先运行 `review_extension`（含新增 `M10` `reload` 声明 / `C13` 裸 `Thread(` 告警）再热重载 |
+| **回归守卫** | `Test/Application/Extensions/test_extension_reload.py` 覆盖源码/子模块/manifest/pack/widget/文档热重载、故障隔离恢复、PIE 与 manifest 门禁、面板可见态保持、3× 反复重载零重复以及 CLI 监听/审查辅助；`test_extension_review.py` 覆盖 `M10`/`C13` |
+
+### 6.5 扩展 Example 按文件目录结构展开级联菜单 ✅ 已完成（2026-12-01 Phase B）
+
+- **目标**：支持官方与扩展携带较多 Example 时，按 `Examples/` 下文件夹层级展开多级级联子菜单，避免 `File ▸ Open Example` 平铺过长。
+
+| 项 | 实际落地内容 |
+|---|---|
+| **目录树扫描** | `UIManager._example_menu_tree()` / `_scan_example_dir()`（深度上限 `4` 层）对 `Examples/`、测试夹具、用户目录与 `ExtensionExamplesRegistry` 递归建树，统一通过 `VendorDirs.is_vendor_dir` 及 `_EXAMPLE_SKIP_DIRS` 跳过 `.venv*`/`.git`/`__pycache__`/`dist`/`output`/`assets`/`scenes`/`_runs` |
+| **叶节点与合并渲染** | 含 `.myproj` 的子目录作为叶节点停止下钻；单层 `<root>/<Project>/<Project>.myproj` 保持顶层直接展开，仅多级分类文件夹生成 `imgui.begin_menu(f"{label}##example_dir_{key}")` 级联子菜单（由 `_draw_example_tree()` 递归绘制）；同名分类跨根合并并按层消除同名同 provider 冲突 |
+| **兼容与提示** | `_example_projects()` 从 `_example_menu_tree()` 扁平导出保持兼容；`_disabled_example_hints()` 改为调用 `_count_example_projects_in_root()` 递归计数；文档更新至 `extdev/example_development.md §1.3`，守卫扩展至 `test_examples_catalog.py` 与 `test_extension_examples.py` |
+
+
+### 6.6 内置 Agent 工作空间（ACP 桥接 + Harness 自建扩展，Phase C / 核心演进方向）
+
+- **目标**：在编辑器内部提供原生内置的 Agent 工作空间（类似 SolidCraft 的内置交互与编排体验），通过 **ACP（Agent Client Protocol）** 桥接各类开源/主流外部 Agent CLI（类似 `dsh-ntr` 形态），与外置 CLI / MCP / 离线工具链长期并存；引擎不预先被定性为“必须依赖外部 IDE 流程控制”。
+- **架构原则**：
+  - **单一事实源**：内置 Agent 工作空间与外置 `editor-mcp` / `node-editor` 复用同一套底层场景/节点图/校验/预览/导出服务与扩展文档注入（Phase A `ExtensionDocsRegistry` + `extension.docs` L0/L1），不在编辑器内复制第二套修改语义。
+  - **自建扩展 Harness 闭环**：沿用现代 Agent Harness 思路，允许用户直接通过内置 Agent 生成、审查并热重载（衔接 Phase B `§6.4`）自己的专用扩展/插件，优先选用开源技术选型。
+  - **定位分工**：内置工作空间主打**单窗口开箱即用、对话式实验构建与即时视觉反馈**；外置工具链继续服务外部 IDE（VS Code / Claude Code / Cursor / Codex）、跨仓库源码联调、批量离线构图与 CI。
+  - **边界契约**：后续单独补齐内置 Agent 的权限与安全边界（撤销/快照回滚、长任务与 PIE 并发隔离、上下文索引按需加载以及扩展 op 暴露策略）。
+
+### 6.7 面向 Agent 的实验范式构建 Benchy 评测（Should）
+
+- **目标**：建立覆盖“简单到复杂实验范式构建”的量化评测基准（Benchy），用**定性通过率 + 定量成本**验证面向 Agent 的每一次文档、工具链或工作空间改动是否真的省下了上下文与时间、且能稳妥完成任务，避免“凭感觉优化甚至负优化”。
+- **已有基础**：工具仓已存在离线原型 `FlyVibing-User-And-Developer-Utils/benchy/`（含 `harness.py`、`tasks/level0.json`–`level2.json`、`fixtures/lab.scene`，已具备按 `calls` / `stdout_bytes` / `seconds` 预算与 oracle checks 评分的框架）。
+- **演进方向**：
+  - 将现有原型纳入版本控制与规范流程，并向上扩展至完整神经范式与端到端实机任务分级（`L0` 规则/引脚检索 → `L1` 局部查询与事务改图 → `L2` 完整范式构建与离线频时仿真 → `L3` 实机 PIE 预览、导出与设备触发验证）；
+  - 统一输出对比报告，支持同一任务集在**外置工具链**与**内置 Agent 工作空间**之间做前后对比回归。
+
+### 6.8 全仓代码注释凝练化（职责声明导向，Could / 持续架构治理）
+
+- **目标**：全仓清理冗余过程性注释与历史叙述，让每个源码文件只在头部（及关键模块边界）暴露**一份凝练的职责声明**，直接服务于设计模式与架构依赖审查。
+- **规范与边界**：
+  - 每份代码文件顶部统一简洁说明：**文件职责定位、上下游依赖方向、对外契约接口、明确不负责什么**（不展开具体算法或演化流水账）；
+  - 按目录分批收口 `Application/{Core,Editor,Runtime,Functions}/` 等核心源码；
+  - 保留机器解析必需的专用标记（如 GLSL `//!` uniform 注解、`Test/` 头部 `TIER:` 声明与少量解释“非显而易见的为什么”的单行注释）。
 
 
 ---

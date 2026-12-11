@@ -10,6 +10,8 @@ engine-editor-cli doc outline extdev/ui_development
 engine-editor-cli doc show extdev/ui_development#<节号|标题片段>
 ```
 
+章节：1 先决条件 · 2 最小可运行面板 · 3 窗口契约 · 4 线程与数据 · 5 测试与审查 · 6 常见坑 · 7 参考实现 · 8 控件怎么查（别去翻 ImGui 上游文档）
+
 配套两篇（写面板时几乎一定用得上）：
 
 | 文档 | 什么时候读 |

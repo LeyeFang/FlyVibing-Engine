@@ -1,6 +1,6 @@
 """Game export — manifest-declared node types + explicit degradation.
 
-锁住 2026-11-11 的两条约定（见 `Doc/Dev/export_distribution_plan.md`）:
+锁住 2026-11-11 的两条约定（见 `Doc/Dev/export_distribution_protocol.md`）:
 
 * **A. 清单声明** — `extension.json` 的 `nodes.types` 是导出解析的**离线**来源：
   只读 JSON，不导入模块，因此**不要求扩展已启用**、也不要求仓库里有

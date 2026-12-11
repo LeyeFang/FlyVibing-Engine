@@ -37,6 +37,13 @@ DEFAULTS: dict = {
     # Debug ▸ Terminal — 事件上报开关 + 事件类型白名单（RuntimeDebugLayer 消费）
     "debug.terminal.enabled": True,
     "debug.terminal.events": list(_DEBUG_EVENT_DEFAULTS),
+    # Agent ▸ ACP — 内置工作区 ACP 客户端配置
+    "agent.acp.preset": "qodercli",
+    "agent.acp.command": "",
+    "agent.acp.args": "",
+    "agent.acp.approval": "ask",
+    "agent.acp.attach_mcp": True,
+    "agent.acp.workspace_prompt": True,
 }
 
 # 数值 clamp: key → (min, max)；枚举: key → 允许值集合（单一权威 — 与 Settings 面板选择集一致）
@@ -49,6 +56,8 @@ INT_CLAMPS: dict = {
 }
 CHOICES: dict = {
     "ui.language": ("en",),   # 兜底值; 运行期由已发布语言目录动态推导（_allowed_choices）
+    "agent.acp.preset": ("qodercli", "codebuddy", "opencode", "claude", "custom"),
+    "agent.acp.approval": ("ask", "auto_edits", "auto_all"),
 }
 
 
@@ -168,10 +177,12 @@ class EditorSettings:
     @classmethod
     def _coerce(cls, key: str, value):
         """类型 + 范围/枚举校验（钳制而非报错 — 与 FIELD_CLAMPS 同风格）。"""
-        if key == "debug.terminal.enabled":
+        if key in ("debug.terminal.enabled", "agent.acp.attach_mcp", "agent.acp.workspace_prompt"):
             if isinstance(value, bool):
                 return value
             return str(value).strip().lower() in ("1", "true", "yes", "on")
+        if key in ("agent.acp.command", "agent.acp.args"):
+            return "" if value is None else str(value).strip()
         if key == "debug.terminal.events":
             from Application.Core.Diagnostics.DebugEvents import normalize_keys
             return normalize_keys(value)

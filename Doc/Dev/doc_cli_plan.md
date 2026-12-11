@@ -62,12 +62,15 @@ python scripts/sync_docs.py --check          # 校验 docs_content <-> 引擎 st
 
 流程：迁移 → `test_editor_mcp_package.py`（stub 守卫 + wheel 载荷）→ 重建 wheel + 重装 → `--check`。
 
-**已迁移（dev 16 + extdev 2 = 18 主题 — 2026-10-16 全部完成）**：
+**已迁移（dev 21 + extdev 8 = 29 主题 — 2026-10-16 首批 18 主题 + 11 月增补 11 主题）**：
 
-```
-dev:     bci_algorithm · device_io · editor_live · extension · graph_validation · i18n · media ·
-         node_editor · project_export · rendering · runtime_packaging · shader · test · text · threading · ui
-extdev:  README · extension_dev_protocol
+```text
+dev (21):    bci_algorithm · device_io · editor_live · export_distribution · extension ·
+             graph_validation · i18n · imgui_api · media · node_editor · phase_profiling ·
+             project_export · rendering · runtime_packaging · runtime_ui · scene_format ·
+             shader · test · text · threading · ui
+extdev (8):  README · example_development · extension_dependencies · extension_dev_protocol ·
+             node_development · paths_and_macros · ui_development · ui_recipes
 ```
 
 **不迁移（记录不是知识，保留正文 md）**：

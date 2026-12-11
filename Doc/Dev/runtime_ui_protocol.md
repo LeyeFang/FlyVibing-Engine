@@ -20,8 +20,6 @@ engine-editor-cli doc show dev/runtime_ui_protocol#<节号|标题片段>  # 单�
 engine-editor-cli doc search <关键词>                              # 跨主题检索
 ```
 
-章节：1 域地图 · 2 组件字段表（含开关/滑条/选择三皮肤） · 3 布局规则 · 4 绘制顺序与命中 ·
-5 按钮动作 + 5.1 UI 事件→节点（SetUIVisible / OnUIClick / GetUIValue） · 6 ESC 策略与内置兜底 ·
-7 线程模型 · 8 Overlay 穿透联动 · 9 编辑器预览 · 10 测试与验收 · 11 未实现 · 12 已知限制 · 13 交叉引用
+章节：1 域地图 · 2 组件字段表 · 3 布局规则 · 4 绘制顺序与命中 · 5 按钮动作 · 6 ESC 策略与内置兜底 · 7 线程模型 · 8 Overlay 穿透联动 · 9 编辑器预览 · 10 测试与验收 · 11 未实现（后续里程碑） · 12 已知限制 · 13 交叉引用
 
 内容权威（唯一）：工具仓 `packages/editor-mcp/src/engine_editor_mcp/docs_content/dev/runtime_ui_protocol.md`。

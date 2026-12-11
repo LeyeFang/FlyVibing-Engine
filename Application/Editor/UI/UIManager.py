@@ -4,6 +4,7 @@ import os
 from imgui_bundle import imgui
 
 from Application.Core import AppIdentity
+from Application.Core.FileSystem.VendorDirs import is_vendor_dir
 from Application.Core.Signature import (
     COMMUNITY_PROVIDER,
     DEFAULT_PROVIDER,
@@ -34,9 +35,9 @@ class UIManager:
     _dock_layout_done: bool = False
     _style_applied: bool = False
 
-    # 默认工作区：一个右侧面板 + 三个标签页。其余面板（Settings、扩展监视器）
-    # 启动时隐藏，由菜单/扩展启用路径按需打开。
-    DEFAULT_PANEL_ORDER = ("Scene", "Resources", "Node Editor")
+    # 默认工作区：一个右侧面板 + 四个主标签页（Scene / Resources / Node Editor / Agent）。
+    # 其余面板（Settings、扩展监视器）启动时隐藏，由菜单/扩展启用路径按需打开。
+    DEFAULT_PANEL_ORDER = ("Scene", "Resources", "Node Editor", "Agent")
     DEFAULT_VISIBLE_PANELS = frozenset(DEFAULT_PANEL_ORDER)
     # DockSpace 宿主占菜单栏下完整区域；面板默认停靠在其中右侧的列。
     # 保留旧名兼容: 1.0 = 宿主全宽（面板列宽度见 DEFAULT_PANEL_DOCK_FRACTION）。
@@ -347,40 +348,155 @@ class UIManager:
                 unique.append(root)
         return unique
 
+    _EXAMPLE_SCAN_MAX_DEPTH = 4
+    _EXAMPLE_SKIP_DIRS = frozenset({
+        "dist", "output", "build", "assets", "scenes", "_runs", "_archive",
+    })
+
+    @classmethod
+    def _skip_example_dir(cls, name: str) -> bool:
+        """Example 目录树遍历时跳过的子目录（dot 目录 / vendor / 工程资产或产物）。"""
+        if not name or name.startswith(".") or is_vendor_dir(name):
+            return True
+        return name.lower() in cls._EXAMPLE_SKIP_DIRS
+
+    @classmethod
+    def _scan_example_dir(
+        cls,
+        directory: str,
+        depth: int = 0,
+        max_depth: int = _EXAMPLE_SCAN_MAX_DEPTH,
+    ) -> list[dict]:
+        """递归扫描单个 Example 根目录，构建菜单节点列表（project / menu）。"""
+        if not os.path.isdir(directory):
+            return []
+        try:
+            entries = sorted(os.listdir(directory))
+        except OSError:
+            return []
+
+        folder_name = os.path.basename(os.path.abspath(directory)) if depth > 0 else ""
+        direct_projs: list[dict] = []
+        for name in entries:
+            path = os.path.join(directory, name)
+            if os.path.isfile(path) and name.lower().endswith(".myproj"):
+                if not cls._is_extension_injected(path):
+                    direct_projs.append({
+                        "kind": "project",
+                        "label": os.path.splitext(name)[0],
+                        "folder": folder_name,
+                        "path": path,
+                        "provider": cls._example_provider(path),
+                    })
+
+        # 含 .myproj 的非根子目录直接作为工程叶节点，不再向 Assets/scenes 等下钻。
+        if depth > 0 and direct_projs:
+            return direct_projs
+
+        items: list[dict] = list(direct_projs)
+        if depth >= max_depth:
+            return items
+
+        for name in entries:
+            sub = os.path.join(directory, name)
+            if not os.path.isdir(sub) or cls._skip_example_dir(name):
+                continue
+            children = cls._scan_example_dir(sub, depth + 1, max_depth)
+            if not children:
+                continue
+            # 传统 <root>/<Project>/<Project>.myproj 扁平结构保持在当前层级直接展开，
+            # 不为单个工程外包一层冗余子菜单。
+            sub_key = os.path.normcase(os.path.abspath(sub))
+            if all(
+                ch.get("kind") == "project"
+                and os.path.normcase(os.path.dirname(os.path.abspath(str(ch.get("path") or ""))))
+                == sub_key
+                for ch in children
+            ):
+                items.extend(children)
+            else:
+                items.append({
+                    "kind": "menu",
+                    "label": name,
+                    "children": children,
+                })
+        return items
+
+    @classmethod
+    def _merge_example_trees(cls, nodes: list[dict]) -> list[dict]:
+        """合并同名目录分支、按绝对路径去重、同层同名同 provider 加目录前缀并排序。"""
+        menus: dict[str, dict] = {}
+        raw_projects: list[dict] = []
+        seen_paths: set[str] = set()
+
+        for node in nodes:
+            kind = node.get("kind")
+            if kind == "menu":
+                label = str(node.get("label") or "")
+                if not label:
+                    continue
+                key = label.lower()
+                if key not in menus:
+                    menus[key] = {"kind": "menu", "label": label, "children": []}
+                menus[key]["children"].extend(node.get("children") or [])
+            elif kind == "project":
+                path = str(node.get("path") or "")
+                if not path:
+                    continue
+                norm = os.path.normcase(os.path.abspath(path))
+                if norm in seen_paths:
+                    continue
+                seen_paths.add(norm)
+                raw_projects.append(dict(node))
+
+        merged_menus: list[dict] = []
+        for entry in sorted(menus.values(), key=lambda m: m["label"].lower()):
+            children = cls._merge_example_trees(entry["children"])
+            if children:
+                merged_menus.append({
+                    "kind": "menu",
+                    "label": entry["label"],
+                    "children": children,
+                })
+
+        counts: dict[tuple[str, str], int] = {}
+        for item in raw_projects:
+            k = (str(item.get("label") or "").lower(), str(item.get("provider") or "").lower())
+            counts[k] = counts.get(k, 0) + 1
+
+        projects: list[dict] = []
+        for item in raw_projects:
+            k = (str(item.get("label") or "").lower(), str(item.get("provider") or "").lower())
+            folder = str(item.get("folder") or "")
+            label = str(item.get("label") or "")
+            shown = f"{folder}/{label}" if counts.get(k, 0) > 1 and folder else label
+            projects.append({**item, "label": shown})
+        projects.sort(key=lambda p: (str(p.get("label") or "").lower(),
+                                     str(p.get("provider") or "").lower()))
+        return merged_menus + projects
+
+    @classmethod
+    def _example_menu_tree(cls) -> list[dict]:
+        """扫描全部示例根目录并合并为级联菜单树（menu + project 节点）。"""
+        raw: list[dict] = []
+        for root in cls._example_dirs():
+            raw.extend(cls._scan_example_dir(root, depth=0, max_depth=cls._EXAMPLE_SCAN_MAX_DEPTH))
+        return cls._merge_example_trees(raw)
+
     @classmethod
     def _example_projects(cls) -> list[tuple[str, str]]:
-        """返回 [(显示名, .myproj 绝对路径)]，支持每个示例一个子目录。"""
-        raw: list[tuple[str, str, str, str]] = []  # (label, folder, path, provider)
-        for root in cls._example_dirs():
-            if not os.path.isdir(root):
-                continue
-            for name in sorted(os.listdir(root)):
-                path = os.path.join(root, name)
-                if os.path.isfile(path) and name.lower().endswith(".myproj"):
-                    if not cls._is_extension_injected(path):
-                        raw.append((os.path.splitext(name)[0], "", path,
-                                    cls._example_provider(path)))
-                    continue
-                if not os.path.isdir(path):
-                    continue
-                for sub in sorted(os.listdir(path)):
-                    proj = os.path.join(path, sub)
-                    if os.path.isfile(proj) and sub.lower().endswith(".myproj"):
-                        if not cls._is_extension_injected(proj):
-                            raw.append((os.path.splitext(sub)[0], name, proj,
-                                        cls._example_provider(proj)))
-        # 同名但不同 provider 的示例靠灰色签名区分，不需要前缀；同名同 provider
-        # （真实冲突）才加目录前缀。
-        counts: dict[tuple[str, str], int] = {}
-        for label, _folder, _path, provider in raw:
-            key = (label.lower(), provider.lower())
-            counts[key] = counts.get(key, 0) + 1
-        rows = []
-        for label, folder, path, provider in raw:
-            key = (label.lower(), provider.lower())
-            shown = f"{folder}/{label}" if counts.get(key, 0) > 1 and folder else label
-            rows.append((shown, path))
-        return sorted(rows, key=lambda item: item[0].lower())
+        """返回 [(显示名, .myproj 绝对路径)]，支持单层与多级级联目录中的全部示例。"""
+        out: list[tuple[str, str]] = []
+
+        def _collect(nodes: list[dict]) -> None:
+            for node in nodes:
+                if node.get("kind") == "project":
+                    out.append((str(node.get("label") or ""), str(node.get("path") or "")))
+                elif node.get("kind") == "menu":
+                    _collect(node.get("children") or [])
+
+        _collect(cls._example_menu_tree())
+        return sorted(out, key=lambda item: item[0].lower())
 
     @staticmethod
     def _example_provider(path: str) -> str:
@@ -440,6 +556,35 @@ class UIManager:
             return False
 
     @classmethod
+    def _count_example_projects_in_root(
+        cls,
+        directory: str,
+        depth: int = 0,
+        max_depth: int = _EXAMPLE_SCAN_MAX_DEPTH,
+    ) -> int:
+        """递归统计未启用扩展 `Examples/` 目录下的 `.myproj` 数（与菜单树规则一致）。"""
+        if not os.path.isdir(directory):
+            return 0
+        try:
+            entries = sorted(os.listdir(directory))
+        except OSError:
+            return 0
+        direct = sum(
+            1 for name in entries
+            if name.lower().endswith(".myproj")
+            and os.path.isfile(os.path.join(directory, name))
+        )
+        if depth > 0 and direct > 0:
+            return direct
+        total = direct
+        if depth < max_depth:
+            for name in entries:
+                sub = os.path.join(directory, name)
+                if os.path.isdir(sub) and not cls._skip_example_dir(name):
+                    total += cls._count_example_projects_in_root(sub, depth + 1, max_depth)
+        return total
+
+    @classmethod
     def _disabled_example_hints(cls) -> list[tuple[str, int, str]]:
         """已安装但**未启用**的扩展里带 `Examples/` 的 → [(显示名, 项目数, ext_id)]。
 
@@ -460,17 +605,7 @@ class UIManager:
             root = os.path.join(str(row.get("dir") or ""), "Examples")
             if not os.path.isdir(root):
                 continue
-            count = 0
-            try:
-                for name in os.listdir(root):
-                    path = os.path.join(root, name)
-                    if os.path.isfile(path) and name.lower().endswith(".myproj"):
-                        count += 1
-                    elif os.path.isdir(path) and any(
-                            f.lower().endswith(".myproj") for f in os.listdir(path)):
-                        count += 1
-            except OSError:
-                continue
+            count = cls._count_example_projects_in_root(root)
             if count:
                 out.append((str(row.get("name") or row.get("id")), count,
                             str(row.get("id") or "")))
@@ -504,6 +639,29 @@ class UIManager:
         imgui.text_disabled(f" {provider}")
         imgui.pop_id()
         return bool(clicked)
+
+    @classmethod
+    def _draw_example_tree(cls, nodes: list[dict], prefix: str = "") -> None:
+        """递归渲染 `File ▸ Open Example` 级联目录树。"""
+        for node in nodes:
+            kind = node.get("kind")
+            if kind == "menu":
+                label = str(node.get("label") or "")
+                if not label:
+                    continue
+                key = f"{prefix}/{label}"
+                if imgui.begin_menu(f"{label}##example_dir_{key}"):
+                    cls._draw_example_tree(node.get("children") or [], key)
+                    imgui.end_menu()
+            elif kind == "project":
+                path = str(node.get("path") or "")
+                if not path:
+                    continue
+                label = str(node.get("label") or "")
+                provider = str(node.get("provider") or "") or cls._example_provider(path)
+                if cls._draw_example_menu_item(label, provider, path):
+                    cls._do_open_project(path)
+                    imgui.close_current_popup()
 
     @classmethod
     def _on_save_project(cls) -> None:
@@ -573,13 +731,9 @@ class UIManager:
                     cls._on_new_project()
                 if imgui.menu_item(t("menu.file.open_project"), "", False, True)[0]:
                     cls._on_open_project()
-                examples = cls._example_projects()
+                example_tree = cls._example_menu_tree()
                 if imgui.begin_menu(t("menu.file.open_example")):
-                    for label, path in examples:
-                        provider = cls._example_provider(path)
-                        if cls._draw_example_menu_item(label, provider, path):
-                            cls._do_open_project(path)
-                            imgui.close_current_popup()
+                    cls._draw_example_tree(example_tree)
                     cls._draw_disabled_example_hints()
                     imgui.end_menu()
                 imgui.separator()

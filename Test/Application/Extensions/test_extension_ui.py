@@ -172,6 +172,55 @@ def main() -> int:
 
         Complete()
         check("实现后可实例化", True)
+
+        # ── 9. 节点卡片自定义控件注册 / 隔离 / purge / 发现 ────
+        print("── node widget registration ──")
+        from Application.Editor.UI.panels.node_editor.widgets import (
+            has_registered_widget,
+            widget_owner,
+        )
+
+        # 9a. 官方扩展自持 node_widgets.py 自动发现
+        check("discovered virtual widget registered (InitSigGenDevice)",
+              has_registered_widget("InitSigGenDevice")
+              and widget_owner("InitSigGenDevice") == "virtual")
+        check("discovered virtual pool widget registered (AddToDevicePool)",
+              has_registered_widget("AddToDevicePool")
+              and widget_owner("AddToDevicePool") == "virtual")
+        check("discovered bci widget registered (EpochAppend / TrainFBCSP)",
+              has_registered_widget("EpochAppend")
+              and widget_owner("EpochAppend") == "bci"
+              and has_registered_widget("TrainFBCSP")
+              and widget_owner("TrainFBCSP") == "bci")
+
+        # 9b. 动态注册 + 扩展间隔离 + 核心保护 + purge 回收
+        def draw_node_a(nid, inst, canvas) -> None:
+            pass
+
+        ui_a.register_node_widget("ext.extA.CustomNode", draw_node_a)
+        check("register_node_widget 注册成功且归属 extA",
+              has_registered_widget("ext.extA.CustomNode")
+              and widget_owner("ext.extA.CustomNode") == "extA")
+        try:
+            ui_b.register_node_widget("ext.extA.CustomNode", draw_node_a)
+            check("他人覆盖节点控件 → ValueError", False, "no exception")
+        except ValueError:
+            check("他人覆盖节点控件 → ValueError", True)
+        try:
+            ui_a.register_node_widget("VarSet", draw_node_a)
+            check("覆盖核心节点控件 → ValueError", False, "no exception")
+        except ValueError:
+            check("覆盖核心节点控件 → ValueError", True)
+        check("B 无法注销 A 的节点控件",
+              ui_b.unregister_node_widget("ext.extA.CustomNode") is False)
+        ExtensionUI.purge("extA")
+        check("purge(extA) 回收动态节点控件",
+              not has_registered_widget("ext.extA.CustomNode"))
+        # purge 不应抹除 manifest-discovered 节点控件（画布节点仍需可编辑）
+        ExtensionUI.purge("virtual")
+        check("purge(virtual) 保留 manifest 发现的节点控件",
+              has_registered_widget("InitSigGenDevice")
+              and widget_owner("InitSigGenDevice") == "virtual")
     finally:
         # 清理 — 不留残面板
         ExtensionUI.purge("extA")

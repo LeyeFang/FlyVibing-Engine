@@ -8,6 +8,10 @@
   "entry": "extension.py:create_extension",
   "capabilities": ["ops", "nodes"],
   "requires": [],
+  "docs": {
+    "summary": "Electrophysiology signal-processing extension skeleton (planned filter, reference, FFT/SDFT/CWT/Hilbert, ICA nodes).",
+    "when_to_use": "Check status via `ext.sigproc.info`; full node family is planned."
+  },
   "python": {
     "mode": "engine",
     "runtime": {

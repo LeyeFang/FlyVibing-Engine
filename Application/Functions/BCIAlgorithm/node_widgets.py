@@ -1,15 +1,136 @@
-"""BCI Algorithm（FBCSP/CCA）节点 widget — widgets 包（注册表见 core.py）。"""
+"""BCIAlgorithm 扩展自持节点卡片控件（Epoch 数据集 + FBCSP/CCA 算法节点）。
+
+编辑器侧由 `Application.Editor.UI.panels.node_editor.widgets.core.discover_extension_widgets()`
+按 manifest `node_widgets` 声明自动加载；运行时链路与 `node_pack.py` 永不导入本模块。
+"""
 
 from __future__ import annotations
 
 from imgui_bundle import imgui
+
+from Application.Core.NodeGraph.graph_constraints import (
+    epoch_source_keys,
+    model_source_keys,
+    nodes_as_dicts,
+)
 from Application.Editor.I18n import t
-from .core import register, _ne_combo
-from .epoch import _draw_epochs_picker
+from Application.Editor.UI.panels.node_editor.widgets.core import _ne_combo
+
+
+# ══════════════════════════════════════════════════════════════
+# Epoch Dataset (epoch 数据集) — Append / Count / Clear / Save / Load
+# ══════════════════════════════════════════════════════════════
+
+
+def _draw_epochs_picker(nid: int, inst, key: str, canvas, allow_auto: bool,
+                        prop: str = "epochs_name") -> None:
+    """数据集下拉（画布 Append/Load 源）; allow_auto → 首项 "(Auto)"（唯一源自动绑定）。"""
+    sources = epoch_source_keys(nodes_as_dicts(canvas)) if canvas is not None else {}
+    names = sorted(sources.keys())
+    cur = str(inst.props.get(prop, "")).strip()
+    values = ([""] if allow_auto else []) + names
+    labels = ([t("common.auto")] if allow_auto else []) + names
+    if cur and cur not in names:
+        values.append(cur)
+        labels.append(t("common.unlisted", name=cur))
+    if not values:
+        values, labels = [""], [t("common.no_datasets")]
+    try:
+        sel = values.index(cur)
+    except ValueError:
+        sel = 0
+    imgui.dummy(imgui.ImVec2(0, 2))
+    imgui.push_item_width(130)
+    changed, new_idx = _ne_combo(f"##epochs_sel_{key}_{nid}", sel, labels)
+    if changed:
+        inst.props[prop] = values[new_idx]
+    imgui.same_line()
+    imgui.text_disabled(t("widget.epoch.dataset"))
+    imgui.pop_item_width()
+    imgui.dummy(imgui.ImVec2(0, 2))
+
+
+def _draw_epoch_append_widgets(nid: int, inst, _canvas) -> None:
+    """名称输入 + 实时条数提示（同扩展内直读 EpochDataset，锁保护）。"""
+    imgui.dummy(imgui.ImVec2(0, 2))
+    imgui.push_item_width(130)
+    changed, v = imgui.input_text(f"##epochs_name_{nid}",
+                                  str(inst.props.get("epochs_name", "")))
+    if changed:
+        inst.props["epochs_name"] = v
+    imgui.same_line()
+    imgui.text_disabled(t("widget.epoch.epochs"))
+    imgui.pop_item_width()
+    name = str(inst.props.get("epochs_name", "")).strip()
+    hint = t("widget.epoch.name_hint")
+    if name:
+        try:
+            from Application.Functions.BCIAlgorithm import epoch_stats
+            stats, _why = epoch_stats(name)
+            hint = (
+                t("widget.epoch.stats", count=stats["count"], classes=stats["classes"])
+                if stats
+                else t("widget.epoch.not_captured")
+            )
+        except Exception:  # noqa: BLE001 — 统计拿不到不影响编辑
+            pass
+    imgui.text_disabled(hint)
+    imgui.dummy(imgui.ImVec2(0, 2))
+
+
+def _draw_epoch_count_widgets(nid: int, inst, _canvas) -> None:
+    _draw_epochs_picker(nid, inst, "cnt", _canvas, allow_auto=True)
+
+
+def _draw_epoch_clear_widgets(nid: int, inst, _canvas) -> None:
+    _draw_epochs_picker(nid, inst, "clr", _canvas, allow_auto=True)
+
+
+def _draw_epoch_save_widgets(nid: int, inst, _canvas) -> None:
+    _draw_epochs_picker(nid, inst, "sav", _canvas, allow_auto=True)
+    imgui.push_item_width(150)
+    changed, v = imgui.input_text(f"##epochs_dir_{nid}",
+                                  str(inst.props.get("save_dir", ".")))
+    if changed:
+        inst.props["save_dir"] = v
+    imgui.same_line()
+    imgui.text_disabled(t("widget.epoch.save_dir"))
+    imgui.pop_item_width()
+
+
+def _draw_epoch_load_widgets(nid: int, inst, _canvas) -> None:
+    imgui.dummy(imgui.ImVec2(0, 2))
+    imgui.push_item_width(130)
+    changed, v = imgui.input_text(f"##epochs_name_{nid}",
+                                  str(inst.props.get("epochs_name", "")))
+    if changed:
+        inst.props["epochs_name"] = v
+    imgui.same_line()
+    imgui.text_disabled(t("widget.epoch.epochs"))
+    imgui.pop_item_width()
+    imgui.push_item_width(220)
+    changed, v = imgui.input_text(f"##epochs_file_{nid}",
+                                  str(inst.props.get("file_path", "")))
+    if changed:
+        inst.props["file_path"] = v
+    imgui.same_line()
+    imgui.text_disabled(t("widget.epoch.npz_path"))
+    imgui.pop_item_width()
+    modes = ["replace", "append"]
+    cur = str(inst.props.get("mode", "replace"))
+    idx = modes.index(cur) if cur in modes else 0
+    changed, ni = _ne_combo(f"##epochs_mode_{nid}", idx, [t("widget.epoch.replace"), t("widget.epoch.append")])
+    if changed:
+        inst.props["mode"] = modes[ni]
+    imgui.same_line()
+    imgui.text_disabled(t("widget.epoch.mode"))
+    imgui.dummy(imgui.ImVec2(0, 2))
+
 
 # ══════════════════════════════════════════════════════════════
 # BCI Algorithm (FBCSP / CCA) — Init / Train / Test
 # ══════════════════════════════════════════════════════════════
+
 
 def _draw_band_editor(nid: int, inst) -> None:
     """bands 动态组编辑器（打包 props["bands"]: [[lo,hi], ...]; 空 = 普通 CSP）。"""
@@ -80,10 +201,6 @@ def _draw_freq_editor(nid: int, inst) -> None:
 
 def _draw_model_picker(nid: int, inst, key: str, canvas, kind: str) -> None:
     """模型下拉: kind="specs"（InitFBCSP 源） / "models"（TrainFBCSP 源）。"""
-    from Application.Core.NodeGraph.graph_constraints import (
-        model_source_keys, nodes_as_dicts,
-    )
-
     src: dict = {}
     if canvas is not None:
         src = model_source_keys(nodes_as_dicts(canvas)).get(kind, {})
@@ -109,7 +226,6 @@ def _draw_model_picker(nid: int, inst, key: str, canvas, kind: str) -> None:
     imgui.dummy(imgui.ImVec2(0, 2))
 
 
-@register("InitFBCSP")
 def _draw_init_fbcsp_widgets(nid: int, inst, _canvas) -> None:
     imgui.dummy(imgui.ImVec2(0, 2))
     imgui.push_item_width(110)
@@ -139,7 +255,6 @@ def _draw_init_fbcsp_widgets(nid: int, inst, _canvas) -> None:
     _draw_band_editor(nid, inst)
 
 
-@register("TrainFBCSP")
 def _draw_train_fbcsp_widgets(nid: int, inst, _canvas) -> None:
     _draw_model_picker(nid, inst, "tr", _canvas, "specs")
     _draw_epochs_picker(nid, inst, "trds", _canvas, allow_auto=True,
@@ -173,12 +288,10 @@ def _draw_train_fbcsp_widgets(nid: int, inst, _canvas) -> None:
     imgui.text_disabled(t("widget.algorithm.blocks_exec"))
 
 
-@register("TestFBCSP")
 def _draw_test_fbcsp_widgets(nid: int, inst, _canvas) -> None:
     _draw_model_picker(nid, inst, "te", _canvas, "models")
 
 
-@register("TestCCA")
 def _draw_test_cca_widgets(nid: int, inst, _canvas) -> None:
     _draw_freq_editor(nid, inst)
     imgui.push_item_width(50)
@@ -189,3 +302,21 @@ def _draw_test_cca_widgets(nid: int, inst, _canvas) -> None:
     imgui.same_line()
     imgui.text_disabled(t("widget.algorithm.harmonics"))
     imgui.pop_item_width()
+
+
+# ══════════════════════════════════════════════════════════════
+# 发现入口（编辑器侧 widgets.core.discover_extension_widgets 调用）
+# ══════════════════════════════════════════════════════════════
+
+
+def register_widgets(register) -> None:
+    """注册 BCIAlgorithm 扩展的全部节点卡片控件。"""
+    register("EpochAppend", _draw_epoch_append_widgets)
+    register("EpochCount", _draw_epoch_count_widgets)
+    register("EpochClear", _draw_epoch_clear_widgets)
+    register("EpochSave", _draw_epoch_save_widgets)
+    register("EpochLoad", _draw_epoch_load_widgets)
+    register("InitFBCSP", _draw_init_fbcsp_widgets)
+    register("TrainFBCSP", _draw_train_fbcsp_widgets)
+    register("TestFBCSP", _draw_test_fbcsp_widgets)
+    register("TestCCA", _draw_test_cca_widgets)

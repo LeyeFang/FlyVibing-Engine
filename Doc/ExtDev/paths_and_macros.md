@@ -10,6 +10,8 @@ engine-editor-cli doc outline extdev/paths_and_macros
 engine-editor-cli doc show extdev/paths_and_macros#<节号|标题片段>
 ```
 
+章节：1 为什么需要它 · 2 三种写法，一条求值链 · 3 宏一览 · 4 在节点里用 · 5 在扩展里用（ctx.paths） · 6 查当前落点（CLI / MCP） · 7 导出时的三条行为 · 8 常见问题
+
 一句话结论（写数据前先记住这三条）：
 
 1. 相对路径**默认落在 `output/`**（成品 = `<成品>/output`，PIE = `<工程>/output`）；

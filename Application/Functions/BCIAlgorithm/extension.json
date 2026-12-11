@@ -6,8 +6,13 @@
   "maturity": "partial",
   "description": "Classic BCI algorithm nodes (FBCSP / CCA implemented) + epoch datasets, owned by the extension; core only discovers the node pack.",
   "entry": "extension.py:create_extension",
+  "node_widgets": "node_widgets.py",
   "capabilities": ["ops", "nodes"],
   "requires": [],
+  "docs": {
+    "summary": "Epoch dataset nodes (`EpochAppend/Count/Clear/Save/Load`) and classic BCI algorithms (`Init/Train/TestFBCSP`, `TestCCA`).",
+    "when_to_use": "Use when collecting labeled trial epochs, training/loading 2-class FBCSP/CSP classifiers, or running SSVEP CCA decoding."
+  },
   "python": {
     "mode": "engine",
     "runtime": {

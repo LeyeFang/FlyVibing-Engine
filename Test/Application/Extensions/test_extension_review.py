@@ -186,6 +186,35 @@ def main() -> int:
     check("只读 get_io 不误报: C11 PASS",
           "[PASS] C11" in _joined(tool.review_extension(global_read)))
 
+    # ── 7. 热重载策略 M10 + 线程纪律 C13 ────────────────────────
+    print("── reload manifest (M10) & thread discipline (C13) ──")
+    reload_bad = os.path.join(tmp, "reload_bad")
+    _write(os.path.join(reload_bad, "extension.json"), json.dumps({
+        "id": "reload_bad", "name": "X", "version": "1", "api_version": "1",
+        "capabilities": ["ops"], "entry": "extension.py:create_extension",
+        "description": "x", "reload": "invalid"}))
+    _write(os.path.join(reload_bad, "extension.py"), "def create_extension():\n    return None\n")
+    check("非法 reload 字段: M10 FAIL",
+          "[FAIL] M10" in _joined(tool.review_extension(reload_bad)))
+
+    reload_ok = os.path.join(tmp, "reload_ok")
+    _write(os.path.join(reload_ok, "extension.json"), json.dumps({
+        "id": "reload_ok", "name": "X", "version": "1", "api_version": "1",
+        "capabilities": ["ops"], "entry": "extension.py:create_extension",
+        "description": "x", "reload": {"allow": False, "reason": "native sdk"}}))
+    _write(os.path.join(reload_ok, "extension.py"),
+           "import threading\n"
+           "def create_extension():\n"
+           "    threading.Thread(target=lambda: None)\n"
+           "    return None\n")
+    rep_reload = tool.review_extension(reload_ok)
+    txt_reload = _joined(rep_reload)
+    check("合法 reload 对象: M10 PASS", "[PASS] M10" in txt_reload, txt_reload)
+    check("裸 threading.Thread: C13 WARN (exit 0)",
+          "[WARN] C13" in txt_reload and rep_reload.fails == 0, txt_reload)
+    check("官方 device: C13 PASS",
+          "[PASS] C13" in _joined(tool.review_extension(os.path.join(fn_root, "SerialParallelDevice"))))
+
     total = _RESULTS["pass"] + _RESULTS["fail"]
     status = "OK" if _RESULTS["fail"] == 0 else "FAIL"
     print()

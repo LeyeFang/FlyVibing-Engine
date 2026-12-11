@@ -30,7 +30,7 @@
   `Utils/Dev`（研发工具）与 `Utils/User`（随成品走的运行时辅助）；`.github/skills/` 是该仓库 skills 的本地副本，
   由 `test_utils_layout.py` 校验一致性（权威源 = 工具仓库）。
   引擎回归测试需要工具时按"我们也是使用者"的模式安装：`pip install -e <tools repo>/packages/*`。
-- [ ] **发布入口 `Utils/Dev/build_tools.py`**：~~一次产出 ExtDev 全部 wheel~~ → 已随工具仓库迁移
+- [x] **发布入口**：原规划的构建入口已随工具仓库迁移
   （`<tools repo>/scripts/build_tools.py` 产出三个 wheel + `CHECKSUMS.sha256`）。
   **已知阻塞**：`NodeEditor/node_graph_validator.py` 需要 `Application.Core.NodeGraph` 的节点类型
   注册表 / 图约束 / 求值器才能跑校验（规则本身已单源化到离线包，引擎侧 `validation/checks.py`
@@ -55,7 +55,7 @@
 | D1 | 仓库策略 | **monorepo 发布物化先行**；拆仓库等外部作者信号（过早拆 = 同步地狱） |
 | D2 | SDK 形态 | wheel 内含存根 + 模板（pypi 可发）；git 模板作为补充 |
 | D3 | 发布渠道 | GitHub Release 附件先行（改名完成后考虑 PyPI） |
-| D4 | CLI 终名 | 依赖 `rebrand_plan.md` D2 |
+| D4 | CLI 终名 | 依赖 `archive/rebrand_plan.md` D2 |
 
 ## 4. 依赖关系
 

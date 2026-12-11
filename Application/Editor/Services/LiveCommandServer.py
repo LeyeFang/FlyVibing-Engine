@@ -332,9 +332,11 @@ class LiveCommandServer:
             "project.export": cls._op_project_export,
             # ── 扩展体系（L1, M0; 扩展 op 本身经 register_extension_ops 增量注册） ──
             "extension.list": cls._op_extension_list,
+            "extension.docs": cls._op_extension_docs,
             "extension.python": cls._op_extension_python,
             "extension.enable": cls._op_extension_enable,
             "extension.disable": cls._op_extension_disable,
+            "extension.reload": cls._op_extension_reload,
             # ── settings（编辑器全局设置; 与设置面板同一业务单点 EditorSettings） ──
             "settings.get": cls._op_settings_get,
             "settings.set": cls._op_settings_set,
@@ -1901,6 +1903,38 @@ class LiveCommandServer:
         }
 
     @staticmethod
+    def _op_extension_docs(args: dict) -> dict:
+        """读取扩展文档（两层渐进披露：省略 id → L0 索引；给 id [topic] → L1 详情）。"""
+        from Application.Core.Extension.ExtensionDocs import ExtensionDocsRegistry
+        from Application.Core.NodeGraph.node_packs import NodePackRegistry
+        from Application.Editor.Extensions.ExtensionManager import ExtensionManager
+
+        ExtensionManager.ensure_init()
+        NodePackRegistry.load_all()
+
+        ops_by_owner: dict[str, list[dict[str, str]]] = {}
+        for op_name, meta in LiveCommandServer.extension_ops_snapshot().items():
+            owner = str(meta.get("owner") or "")
+            if owner:
+                ops_by_owner.setdefault(owner, []).append({
+                    "op": op_name,
+                    "summary": str(meta.get("summary") or ""),
+                })
+
+        ext_id = str(args.get("id") or "").strip()
+        topic = str(args.get("topic") or "").strip() or None
+        if not ext_id:
+            if topic:
+                raise ValueError("topic requires id")
+            items = ExtensionDocsRegistry.index(ops_by_owner=ops_by_owner)
+            return {"tier": "L0", "count": len(items), "extensions": items}
+        try:
+            detail = ExtensionDocsRegistry.get(ext_id, topic=topic, ops_by_owner=ops_by_owner)
+        except KeyError as exc:
+            raise ValueError(str(exc)) from exc
+        return {"tier": "L1", **detail}
+
+    @staticmethod
     def _op_extension_python(args: dict) -> dict:
         """读/写扩展解释器（含运行期覆盖）— `extension.python id=device [path=...] [probe=true]`。
 
@@ -1957,6 +1991,17 @@ class LiveCommandServer:
                 f"longer evaluated — sim.play will refuse until you re-enable it "
                 f"(or pass auto_fix=true)")
         return result
+
+    @staticmethod
+    def _op_extension_reload(args: dict) -> dict:
+        """热重载单个扩展（卸载清理 → 重读 manifest → 重新装载；PIE 运行时拒绝）。"""
+        ext_id = str(args.get("id") or "").strip()
+        if not ext_id:
+            raise ValueError("id is required")
+        force = bool(args.get("force", False))
+        from Application.Editor.Extensions.ExtensionManager import ExtensionManager
+
+        return ExtensionManager.reload(ext_id, force=force)
 
     # ── settings.* ops（UI 同路径: Settings 面板 ▸ Common / Edit ▸ Preferences） ──
 

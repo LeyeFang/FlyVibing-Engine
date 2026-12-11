@@ -186,10 +186,33 @@ def register() -> dict:
                     {"key": "value", "label": "Value (1-255)", "kind": "int",
                      "default": 1, "min": 1, "max": 255},
                 ],
+                "pin_visibility": {
+                    "always_hide": ["Address"],
+                    "hide_when": [
+                        {"prop": "mode", "default": "manual", "equals": "manual", "pins": ["Value"]},
+                    ],
+                },
             },
         ],
         "menu": [("Device", [("Serial", [
             ("Serial Send", "SerialSend"),
             ("Parallel Send", "ParallelSend"),
         ])])],
+        "rules": """#### Serial / Parallel Nodes (Extension: `device`)
+| type_name    | input pins                       | output pins | props |
+|--------------|----------------------------------|-------------|-------|
+| SerialSend   | exec_in,Value(var)               | exec_out    | format: string/bytes, port (COMx or @alias), baud_rate, prefix/suffix (string only) |
+| ParallelSend | exec_in,Address(int),Value(var)  | exec_out    | mode: manual/pin, address: int (0x3FF8 LPT1, 0x3FF0 LPT2, 0x3FE8 LPT3), value: 1-255 |
+
+SerialSend format "string"→UTF-8, "bytes"→float32 LE 4 bytes. Port/BaudRate always read from node props; Value from upstream pin.
+SerialSend prefix/suffix frame the text line: prefix="40," + 14 → "40,14\\n" (value formatted as shortest number, so no trailing ".0"). Empty prefix and suffix = legacy behaviour (str(value) + "\\n").
+ParallelSend always sends uint8 (1-255, 0 reserved for auto-reset after configured pulse width, default 5ms).
+
+#### Pattern (device): Parallel port trigger (EEG/SSVEP)
+```
+OnFrameUpdate → VarGet("next_time") → TimeTrigger(mode=pin) → ParallelSend(Address=0x3FF8, Value=1)
+  → VarGet("counter") → ScalarMath(sum) → VarSet("counter", mode=pin)
+  → VarGet("next_time") → ScalarMath(sum) → VarSet("next_time", mode=pin)
+  → Branch(Condition←Compare(A←ScalarMath.Result, B←Constant(N), gte)) → ExitGame
+```""",
     }

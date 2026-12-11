@@ -5,8 +5,8 @@
 
 ## 概览
 
-- 节点数：**122**
-- `core`：117
+- 节点数：**127**
+- `core`：122
 - `heavy`：1
 - `live`：2
 - `manual`：2
@@ -19,8 +19,11 @@
 | `core.canvas_unknown_types` | `core` | `unit` | `core` | `Test/Application/Core/test_canvas_unknown_types.py` | Application.Core.NodeGraph.canvas |
 | `core.component_clamps` | `core` | `integration` | `core` | `Test/Application/Core/test_component_clamps.py` | Application.Core.Scene.BasicComponents<br>Application.Core.Scene.ComponentRegistry<br>Application.Core.Scene.SceneManager<br>Application.Editor.EditorHost<br>Application.Editor.Services.LiveCommandServer<br>Application.Editor.UI.controllers.SceneBrowserController |
 | `core.data_paths` | `core` | `integration` | `core` | `Test/Application/Core/test_data_paths.py` | Application.Core.Engine<br>Application.Core.Extension.ExtensionContext<br>Application.Core.FileSystem.DataPaths<br>Application.Core.NodeGraph<br>Application.Core.NodeGraph.evaluator_engine<br>Application.Core.NodeGraph.evaluators<br>Application.Editor.ProjectManager |
+| `core.doc_hygiene` | `core` | `contract` | `core` | `Test/Application/Core/test_doc_hygiene.py` | Doc/Dev/README.md<br>Doc/Dev/doc_cli_plan.md |
 | `core.extension_coupling_inventory` | `core` | `unit` | `core` | `Test/Application/Core/test_extension_coupling_inventory.py` | Application.Core.Extension.OptionalExtensions<br>Application.Core.DeviceAliases |
+| `core.extension_docs` | `core` | `contract` | `core` | `Test/Application/Core/test_extension_docs.py` | Application.Core.Extension.ExtensionDocs<br>Application.Core.NodeGraph.graph_rules<br>Application.Core.NodeGraph.node_packs<br>Application.Editor.Extensions.ExtensionManager<br>Application.Editor.Services.LiveCommandServer |
 | `core.extension_python` | `core` | `integration` | `core` | `Test/Application/Core/test_extension_python.py` | Application.Core.Extension.ExtensionPython<br>Application.Editor.Extensions.ExtensionManager |
+| `core.extension_threads` | `core` | `unit` | `core` | `Test/Application/Core/test_extension_threads.py` | Application.Core.Extension.ExtensionThreads<br>Application.Core.Extension.ExtensionContext<br>Application.Core.ThreadRegistry<br>Application.Editor.Extensions.ExtensionManager |
 | `core.filesystem.vfs` | `core` | `integration` | `core.filesystem` | `Test/Application/Core/FileSystem/test_vfs.py` | Application.Core.FileSystem.PathUtils<br>Application.Core.FileSystem.VFS |
 | `core.frame_capture_slot` | `core` | `unit` | `core` | `Test/Application/Core/test_frame_capture_slot.py` | Application.Core.Renderer.FrameCaptureSlot |
 | `core.hotkeys` | `core` | `contract` | `core.input` | `Test/Application/Core/test_hotkeys.py` | Application.Core.Input.Hotkeys<br>Application.Editor.HotkeyActions<br>Application.Editor.UI.panels.HotkeysPanel |
@@ -28,7 +31,7 @@
 | `core.log_bus` | `core` | `unit` | `core` | `Test/Application/Core/test_log_bus.py` | Application.Core.Diagnostics.LogBus |
 | `core.material_isolation` | `core` | `integration` | `core` | `Test/Application/Core/test_material_isolation.py` | Application.Core.Events.Event<br>Application.Core.Scene.BasicComponents<br>Application.Core.Scene.SceneManager<br>Application.Resource.ResourceManager |
 | `core.math.math` | `core` | `unit` | `core.math` | `Test/Application/Core/Math/test_math.py` | Application.Core.Math.Camera<br>Application.Core.Math.Transform |
-| `core.node_graph_boundary` | `core` | `contract` | `core` | `Test/Application/Core/test_node_graph_boundary.py` | - |
+| `core.node_graph_boundary` | `core` | `contract` | `core` | `Test/Application/Core/test_node_graph_boundary.py` | Application.Core.NodeGraph<br>Application.Core.NodeGraph.canvas<br>Application.Core.NodeGraph.evaluator_engine<br>Application.Core.NodeGraph.node_packs |
 | `core.perf_profiler` | `core` | `unit` | `core` | `Test/Application/Core/test_perf_profiler.py` | Application.Core.Stats.FrameProfiler<br>Application.Runtime.PerfStatsLayer |
 | `core.phase_profiler` | `core` | `integration` | `core` | `Test/Application/Core/test_phase_profiler.py` | Application.Core.Stats.PhaseProfiler |
 | `core.print_inventory` | `core` | `unit` | `core` | `Test/Application/Core/test_print_inventory.py` | Utils.Dev.print_audit<br>Doc.Dev.print_inventory |
@@ -40,9 +43,9 @@
 | `core.scene.scene_manager` | `core` | `integration` | `core.scene` | `Test/Application/Core/Scene/test_scene_manager.py` | Application.Core.Events.Event<br>Application.Core.Scene.BasicComponents<br>Application.Core.Scene.Scene<br>Application.Core.Scene.SceneManager<br>Application.Resource.ResourceManager |
 | `core.scene_concurrency` | `core` | `integration` | `core` | `Test/Application/Core/test_scene_concurrency.py` | Application.Core.Scene.Scene |
 | `core.scene_material_refs` | `core` | `unit` | `core` | `Test/Application/Core/test_scene_material_refs.py` | Application.Core.Scene.Scene<br>Application.Resource.ResourceManager |
-| `core.test_map` | `core` | `contract` | `core` | `Test/Application/Core/test_test_map.py` | - |
+| `core.test_map` | `core` | `contract` | `core` | `Test/Application/Core/test_test_map.py` | Utils.Dev.test_map<br>Doc/Dev/test_nodes.json |
 | `core.test_runner_selection` | `core` | `contract` | `core` | `Test/Application/Core/test_test_runner_selection.py` | Utils.Dev.test_runner |
-| `core.thread_boundary` | `core` | `contract` | `core` | `Test/Application/Core/test_thread_boundary.py` | - |
+| `core.thread_boundary` | `core` | `contract` | `core` | `Test/Application/Core/test_thread_boundary.py` | Application.Core.ThreadRegistry<br>Application.Core.Extension.ExtensionThreads<br>Application.Core.Engine<br>Application.Core.NodeGraph.graph_constraints<br>Application.Runtime.GameRuntime |
 | `core.toolchain_lock` | `core` | `unit` | `core` | `Test/Application/Core/test_toolchain_lock.py` | Utils.Dev.Installer.toolchain_lock |
 | `core.ui_controls` | `core` | `contract` | `core` | `Test/Application/Core/test_ui_controls.py` | Application.Core.UI.controls<br>Application.Core.UI.tree<br>Application.Runtime.RuntimeUILayer<br>Application.Core.NodeGraph.node_types.ui<br>Application.Core.NodeGraph.evaluators.ui |
 | `core.ui_showcase` | `core` | `contract` | `core` | `Test/Application/Core/test_ui_showcase.py` | Application.Core.Scene.UIComponents<br>Application.Core.UI.tree<br>Application.Core.UI.scene<br>Examples.UIShowcase |
@@ -52,6 +55,7 @@
 | `core.window_click_through` | `core` | `unit` | `core` | `Test/Application/Core/test_window_click_through.py` | Application.Core.Window.glfwWindow |
 | `core.window_display_fallback` | `core` | `unit` | `core` | `Test/Application/Core/test_window_display_fallback.py` | Application.Core.Window.glfwWindow |
 | `editor.action_contract` | `core` | `contract` | `editor` | `Test/Application/Editor/test_action_contract.py` | Application.Core.Scene.Scene<br>Application.Core.Scene.SceneManager<br>Application.Editor.EditorHost<br>Application.Editor.Gizmos.TransformGizmo<br>Application.Editor.Services.LiveCommandServer<br>Application.Editor.UI.controllers.SceneBrowserController<br>Application.Editor.UI.controllers.SelectionController |
+| `editor.agent_acp` | `core` | `integration` | `editor` | `Test/Application/Editor/test_agent_acp.py` | Application.Editor.Agent.AcpClient<br>Application.Editor.Agent.AcpPresets<br>Application.Editor.Agent.AgentService<br>Application.Editor.EditorSettings<br>Application.Editor.UI.panels.AgentPanel<br>Application.Editor.UI.panels.SettingsPanel<br>Application.Editor.UI.UIManager |
 | `editor.debug_report` | `core` | `unit` | `editor` | `Test/Application/Editor/test_debug_report.py` | Application.Core.Diagnostics.DebugEvents<br>Application.Runtime.RuntimeDebugLayer<br>Application.Editor.UI.panels.SettingsPanel |
 | `editor.e2e_node_group_live` | `live` | `e2e` | `editor` | `Test/Application/Editor/test_e2e_node_group_live.py` | Application.Core.NodeGraph.group_geometry<br>Application.Core.NodeGraph.group_layout<br>Application.Editor.Services.LiveCommandServer<br>Application.Editor.UI.panels.node_editor.panel |
 | `editor.editor_mcp_client_deadline` | `core` | `contract` | `editor` | `Test/Application/Editor/test_editor_mcp_client_deadline.py` | Application.Core.Renderer.FrameCaptureSlot |
@@ -65,9 +69,9 @@
 | `editor.graph_remove_ops` | `core` | `unit` | `editor` | `Test/Application/Editor/test_graph_remove_ops.py` | Application.Core.NodeGraph<br>Application.Editor.Services.LiveCommandServer |
 | `editor.i18n_coverage` | `core` | `contract` | `editor` | `Test/Application/Editor/test_i18n_coverage.py` | Application.Core.NodeGraph.node_types<br>Application.Editor.DisplayLabels<br>Application.Editor.EditorSettings<br>Application.Editor.I18n<br>Application.Editor.UI.panels.SettingsPanel<br>Application.Editor.UI.panels.node_editor.styling |
 | `editor.imgui_api_doc` | `core` | `contract` | `editor` | `Test/Application/Editor/test_imgui_api_doc.py` | Utils.Dev.imgui_docgen |
-| `editor.imgui_hygiene` | `core` | `contract` | `editor` | `Test/Application/Editor/test_imgui_hygiene.py` | - |
+| `editor.imgui_hygiene` | `core` | `contract` | `editor` | `Test/Application/Editor/test_imgui_hygiene.py` | Application.Editor.EditorImguiLayer<br>Application.Editor.EditorHost |
 | `editor.imgui_input_flags` | `core` | `contract` | `editor` | `Test/Application/Editor/test_imgui_input_flags.py` | Application.Editor.UI.panels.ScenePanel<br>Application.Editor.UI.panels.node_editor.widgets.flow_io<br>Application.Functions.SerialParallelDevice.extension |
-| `editor.imgui_stack_pairing` | `core` | `contract` | `editor` | `Test/Application/Editor/test_imgui_stack_pairing.py` | - |
+| `editor.imgui_stack_pairing` | `core` | `contract` | `editor` | `Test/Application/Editor/test_imgui_stack_pairing.py` | Application.Editor.UI.UIManager<br>Application.Editor.UI.panels.ScenePanel<br>Application.Editor.UI.panels.SettingsPanel<br>Application.Editor.UI.panels.node_editor.panel |
 | `editor.light_gizmo` | `core` | `integration` | `editor` | `Test/Application/Editor/test_light_gizmo.py` | Application.Core.Scene.BasicComponents<br>Application.Core.Scene.GizmoQuery<br>Application.Core.Scene.SceneManager<br>Application.Editor.Gizmos.LightIconGizmo |
 | `editor.live_command_server` | `core` | `integration` | `editor` | `Test/Application/Editor/test_live_command_server.py` | Application.Core.Engine<br>Application.Core.Events.Event<br>Application.Core.Input.InputState<br>Application.Core.NodeGraph<br>Application.Core.NodeGraph.canvas<br>Application.Core.Scene.BasicComponents<br>Application.Core.ThreadRegistry<br>Application.Editor.EditorHost<br>Application.Editor.Gizmos.Grid<br>Application.Editor.Services.LiveCommandServer<br>Application.Editor.UI.BasePanel<br>Application.Editor.UI.UIManager<br>Application.Editor.UI.controllers.SimulationController<br>Application.Editor.UI.controllers.ViewportController |
 | `editor.live_ui` | `manual` | `manual` | `editor` | `Test/Application/Editor/test_live_ui.py` | Application.Core.Scene.BasicComponents<br>Application.Core.Scene.SceneManager<br>Application.Resource.ResourceManager |
@@ -77,20 +81,21 @@
 | `editor.port_ledger` | `core` | `contract` | `editor` | `Test/Application/Editor/test_port_ledger.py` | Application.Editor.Services.PortLedger<br>Application.Editor.StartupOptions<br>Application.Editor.Services.LiveCommandServer |
 | `editor.project_asset_commit` | `core` | `integration` | `editor` | `Test/Application/Editor/test_project_asset_commit.py` | Application.Core.Engine<br>Application.Core.Events<br>Application.Core.NodeGraph.canvas<br>Application.Core.Scene.BasicComponents<br>Application.Core.Scene.SceneManager<br>Application.Editor.EditorHost<br>Application.Editor.ProjectManager<br>Application.Editor.UI.controllers.SceneBrowserController<br>Application.Resource.Material<br>Application.Resource.ResourceManager |
 | `editor.pulse_examples` | `core` | `integration` | `editor` | `Test/Application/Editor/test_pulse_examples.py` | Examples/tools/pulse_pipeline.py<br>Examples/tools/apply_pulse_pipeline.py<br>Examples/SerialPulse/scenes/SerialPulse.scene<br>Examples/ParallelPulse/scenes/ParallelPulse.scene<br>Application.Core.NodeGraph.validation.dry_run |
-| `editor.release_layout` | `core` | `integration` | `editor` | `Test/Application/Editor/test_release_layout.py` | - |
+| `editor.release_layout` | `core` | `integration` | `editor` | `Test/Application/Editor/test_release_layout.py` | Utils.Dev.Installer.release_layout<br>Utils.Dev.Installer.build_installer<br>Utils.Dev.Installer.package_release<br>Application/Functions/official_extensions.json |
 | `editor.scene_panel_interactions` | `core` | `ui-behavior` | `editor` | `Test/Application/Editor/test_scene_panel_interactions.py` | Application.Editor.Services.ControllerRegistry<br>Application.Editor.UI.controllers.ResourceBrowserController<br>Application.Editor.UI.controllers.SceneBrowserController<br>Application.Editor.UI.controllers.SimulationController<br>Application.Editor.UI.controllers.ViewportController<br>Application.Editor.UI.panels.ScenePanel |
-| `editor.ui_map` | `core` | `integration` | `editor` | `Test/Application/Editor/test_ui_map.py` | - |
-| `editor.ui_text_safety` | `core` | `contract` | `editor` | `Test/Application/Editor/test_ui_text_safety.py` | - |
+| `editor.ui_map` | `core` | `integration` | `editor` | `Test/Application/Editor/test_ui_map.py` | Utils.Dev.test_map<br>Doc/Dev/ui_map.json |
+| `editor.ui_text_safety` | `core` | `contract` | `editor` | `Test/Application/Editor/test_ui_text_safety.py` | Application.Editor.UI.UIManager<br>Application.Editor.UI.panels.ScenePanel<br>Application.Editor.I18n<br>Application.Core.Scene.ComponentRegistry |
 | `editor.utils_layout` | `core` | `contract` | `editor` | `Test/Application/Editor/test_utils_layout.py` | Application.Editor.ProjectManager |
 | `extensions.extension_activation` | `core` | `integration` | `extensions` | `Test/Application/Extensions/test_extension_activation.py` | Application.Editor.Extensions.ExtensionManager<br>Application.Editor.Extensions.ExtensionMenu<br>Application.Editor.UI.panels.SettingsPanel |
-| `extensions.extension_boundary` | `core` | `integration` | `extensions` | `Test/Application/Extensions/test_extension_boundary.py` | - |
+| `extensions.extension_boundary` | `core` | `integration` | `extensions` | `Test/Application/Extensions/test_extension_boundary.py` | Application/Functions/official_extensions.json<br>Application.Editor.Extensions.ExtensionManager |
 | `extensions.extension_builtin_scope` | `core` | `contract` | `extensions` | `Test/Application/Extensions/test_extension_builtin_scope.py` | Application.Editor.Extensions.ExtensionManager |
 | `extensions.extension_examples` | `core` | `integration` | `extensions` | `Test/Application/Extensions/test_extension_examples.py` | Application.Editor.Extensions.ExtensionExamples<br>Application.Editor.Extensions.ExtensionManager<br>Application.Editor.UI.UIManager |
 | `extensions.extension_graph` | `core` | `contract` | `extensions` | `Test/Application/Extensions/test_extension_graph.py` | Application.Editor.Extensions.ExtensionGraph |
 | `extensions.extension_manager` | `core` | `integration` | `extensions` | `Test/Application/Extensions/test_extension_manager.py` | Application.Editor.Extensions.ExtensionManager<br>Application.Editor.Services.LiveCommandServer<br>Application.Editor.UI.UIManager |
 | `extensions.extension_python_contract` | `core` | `unit` | `extensions` | `Test/Application/Extensions/test_extension_python_contract.py` | Application.Core.Extension.ExtensionRuntimeDeps<br>Application.Editor.Extensions.ExtensionPythonDist<br>Application.Editor.ProjectManager<br>Application.Runtime.PlayerBootstrap |
-| `extensions.extension_review` | `core` | `contract` | `extensions` | `Test/Application/Extensions/test_extension_review.py` | - |
-| `extensions.extension_ui` | `core` | `ui-behavior` | `extensions` | `Test/Application/Extensions/test_extension_ui.py` | Application.Core.Extension.ExtensionBase<br>Application.Editor.Extensions.ExtensionManager<br>Application.Editor.Extensions.ExtensionUI<br>Application.Editor.UI.UIManager |
+| `extensions.extension_reload` | `core` | `integration` | `extensions` | `Test/Application/Extensions/test_extension_reload.py` | Application.Editor.Extensions.ExtensionManager<br>Application.Core.NodeGraph.node_packs<br>Application.Editor.UI.panels.node_editor.widgets.core<br>Application.Editor.Services.LiveCommandServer |
+| `extensions.extension_review` | `core` | `contract` | `extensions` | `Test/Application/Extensions/test_extension_review.py` | Application.Editor.Extensions.ExtensionManager<br>Application.Core.Extension.ExtensionContext<br>Application.Core.Extension.ExtensionBase |
+| `extensions.extension_ui` | `core` | `ui-behavior` | `extensions` | `Test/Application/Extensions/test_extension_ui.py` | Application.Core.Extension.ExtensionBase<br>Application.Editor.Extensions.ExtensionManager<br>Application.Editor.Extensions.ExtensionUI<br>Application.Editor.UI.UIManager<br>Application.Editor.UI.panels.node_editor.widgets.core |
 | `extensions.virtual_panel` | `core` | `ui-behavior` | `extensions` | `Test/Application/Extensions/test_virtual_panel.py` | Application.Editor.Extensions.ExtensionManager<br>Application.Editor.Services.LiveCommandServer<br>Application.Editor.UI.UIManager<br>Application.Functions.VirtualDevice |
 | `functions.bci_algorithm` | `core` | `integration` | `functions` | `Test/Application/Functions/test_bci_algorithm.py` | Application.Core.NodeGraph.graph_constraints<br>Application.Core.NodeGraph.validation.checks<br>Application.Core.NodeGraph.validation.dry_run<br>Application.Functions.BCIAlgorithm<br>Application.Functions.BCIAlgorithm.evaluator<br>Application.Functions.BCIAlgorithm.evaluator_epoch<br>Application.Functions.BCIAlgorithm.extension<br>Application.Functions.BCIAlgorithm.node_pack<br>Application.Functions.VirtualDevice |
 | `functions.device_alias` | `core` | `integration` | `functions` | `Test/Application/Functions/test_device_alias.py` | Application.Core.NodeGraph<br>Application.Core.NodeGraph.validation.checks<br>Application.Functions.SerialParallelDevice |
@@ -116,7 +121,7 @@
 | `nodegraph.group_layout` | `core` | `unit` | `nodegraph` | `Test/Application/NodeGraph/test_group_layout.py` | Application.Editor.UI.panels.node_editor.group_layout<br>Application.Core.NodeGraph.canvas |
 | `nodegraph.group_ops` | `core` | `unit` | `core.nodegraph` | `Test/Application/NodeGraph/test_group_ops.py` | Application.Core.NodeGraph.group_ops<br>Application.Core.NodeGraph.group_geometry<br>Application.Core.NodeGraph.group_nodes |
 | `nodegraph.mi_groups` | `core` | `integration` | `nodegraph` | `Test/Application/NodeGraph/test_mi_groups.py` | Application.Core.NodeGraph<br>Application.Core.NodeGraph.evaluators.math<br>Application.Functions.SerialParallelDevice |
-| `nodegraph.node_editor_mcp` | `core` | `integration` | `nodegraph` | `Test/Application/NodeGraph/test_node_editor_mcp.py` | - |
+| `nodegraph.node_editor_mcp` | `core` | `integration` | `nodegraph` | `Test/Application/NodeGraph/test_node_editor_mcp.py` | Application.Core.NodeGraph.canvas<br>Application.Core.NodeGraph.graph_rules<br>Application.Core.NodeGraph.validation.checks |
 | `nodegraph.node_error_isolation` | `core` | `unit` | `nodegraph` | `Test/Application/NodeGraph/test_graph_node_error_isolation.py` | Application.Core.NodeGraph<br>Application.Core.NodeGraph.evaluator_engine |
 | `nodegraph.node_pack` | `core` | `unit` | `nodegraph` | `Test/Application/NodeGraph/test_node_pack.py` | Application.Core.NodeGraph<br>Application.Core.NodeGraph.evaluator_engine<br>Application.Core.NodeGraph.node_packs<br>Application.Functions.SerialParallelDevice |
 | `nodegraph.pin_value_coercion` | `core` | `unit` | `nodegraph` | `Test/Application/NodeGraph/test_pin_value_coercion.py` | Application.Core.NodeGraph<br>Application.Core.NodeGraph.evaluators.inputs |

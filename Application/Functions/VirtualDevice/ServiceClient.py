@@ -106,7 +106,7 @@ class ServiceBackend(DeviceBackend):
         self._send_lock = threading.Lock()
         self._rid = 0
         self._rid_lock = threading.Lock()
-        self._reader: Optional[threading.Thread] = None
+        self._reader: Optional[object] = None
         self._reader_stop = threading.Event()
         self._router: dict = {}              # rid → queue.Queue
         self._router_lock = threading.Lock()
@@ -202,6 +202,7 @@ class ServiceBackend(DeviceBackend):
                 pass
             self._sock = None
         if self._reader is not None:
+            self._reader.cancel()
             self._reader.join(timeout=3.0)
             self._reader = None
         if self._proc is not None:
@@ -340,7 +341,7 @@ class ServiceBackend(DeviceBackend):
         msg = {"cmd": cmd, "rid": rid}
         msg.update(kwargs)
 
-        if self._reader is not None and self._reader.is_alive():
+        if self._reader is not None and self._reader.alive:
             q: "queue.Queue" = queue.Queue(maxsize=1)
             with self._router_lock:
                 self._router[rid] = q
@@ -376,49 +377,55 @@ class ServiceBackend(DeviceBackend):
 
     # ── push 模式接收线程 ──────────────────────────────────
 
+    def _wake_reader(self) -> None:
+        self._reader_stop.set()
+        sock = self._sock
+        if sock is not None:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
     def _start_reader(self) -> None:
         if self._reader is not None:
             return
         self._reader_stop.clear()
-        self._reader = threading.Thread(
-            target=self._reader_loop, name=f"eeg-{self.brand}-service",
-            daemon=True)
-        self._reader.start()
+        from Application.Core.Extension.ExtensionThreads import ExtensionThreadManager
+        self._reader = ExtensionThreadManager.for_extension("virtual").spawn_io(
+            f"eeg-{self.brand}-service",
+            self._reader_loop,
+            expect_hz=0.0,
+            note="阻塞 recv; 静默期心跳不推进=正常",
+            on_cancel=self._wake_reader,
+        )
 
-    def _reader_loop(self) -> None:
+    def _reader_loop(self, cancel=None, beat=None) -> None:
         sock = self._sock
         if sock is None:
             return
         sock.settimeout(None)   # 阻塞读; 退出靠 socket shutdown/EOF (避免半帧超时)
-        from Application.Core.ThreadRegistry import ThreadRegistry
-
-        _reg = f"eeg-{self.brand}-service"
-        ThreadRegistry.register(_reg, owner="VirtualDevice.ServiceClient", expect_hz=0.0,
-                                note="阻塞 recv; 静默期心跳不推进=正常")
-        try:
-            while not self._reader_stop.is_set():
-                try:
-                    msg = recv_message(sock)
-                except (OSError, ConnectionError, EOFError):
-                    break
-                if msg is None:
-                    break
-                ThreadRegistry.heartbeat(_reg)
-                if not isinstance(msg, dict):
-                    continue
-                if msg.get("type") == "block":
-                    cb = self._on_block
-                    if cb is not None:
-                        cb(msg.get("data"))
-                    continue
-                rid = msg.get("rid")
-                if isinstance(rid, int):
-                    with self._router_lock:
-                        q = self._router.get(rid)
-                    if q is not None:
-                        try:
-                            q.put_nowait(msg)
-                        except queue.Full:
-                            pass
-        finally:
-            ThreadRegistry.unregister(_reg)
+        while not self._reader_stop.is_set() and (cancel is None or not cancel.is_set()):
+            try:
+                msg = recv_message(sock)
+            except (OSError, ConnectionError, EOFError):
+                break
+            if msg is None:
+                break
+            if beat is not None:
+                beat()
+            if not isinstance(msg, dict):
+                continue
+            if msg.get("type") == "block":
+                cb = self._on_block
+                if cb is not None:
+                    cb(msg.get("data"))
+                continue
+            rid = msg.get("rid")
+            if isinstance(rid, int):
+                with self._router_lock:
+                    q = self._router.get(rid)
+                if q is not None:
+                    try:
+                        q.put_nowait(msg)
+                    except queue.Full:
+                        pass

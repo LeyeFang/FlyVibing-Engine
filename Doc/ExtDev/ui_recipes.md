@@ -10,6 +10,8 @@ engine-editor-cli doc outline extdev/ui_recipes
 engine-editor-cli doc show extdev/ui_recipes#表格
 ```
 
+章节：1 参数行：标签 + 滑杆 + 单位 + 复位 · 2 设置面板 + 持久化 · 3 表格：设备 / trial 列表 · 4 日志区：自动跟随最新，但用户上滑不打断 · 5 实时波形：环形缓冲 + plot_lines · 6 确认弹窗：危险操作二次确认 · 7 禁用与原因：为什么这个按钮不能点 · 8 后台线程 → UI：快照队列 · 9 无头自测 + 提交前检查 · 10 附：这些配方与哪些控件对应
+
 内容包括 9 个可复制片段：
 
 | 配方 | 解决什么 |

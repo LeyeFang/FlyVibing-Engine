@@ -17,6 +17,6 @@ engine-editor-cli doc show dev/scene_format#<节号|标题片段>             # 
 engine-editor-cli doc search 坐标                                        # 跨主题检索
 ```
 
-章节：1 顶层结构 · 2 实体条目（`position_*` + `local_pos_*`） · 3 节点图（`links` 是 pin 级） · 4 坐标系 · 5 手改流程 · 6 批量改的安全做法
+章节：1 顶层结构 · 2 实体条目 · 3 节点图：links 是 pin 级，不是节点级 · 4 坐标系：文件用 GL，op 用编辑器 · 5 手改流程（推荐顺序） · 6 批量改属性 / 节点的安全做法
 
 内容权威（唯一）：工具仓 `packages/editor-mcp/src/engine_editor_mcp/docs_content/dev/scene_format.md`。

@@ -127,6 +127,9 @@ def main() -> int:
     _write_json(os.path.join(ext_a, "ExtraExamples", "Extra", "Extra.myproj"), {
         "name": "Extra", "startup_scene": "scenes/Extra.scene",
     })
+    _write_json(os.path.join(ext_a, "Examples", "BCI", "SSVEP", "DeepDemo", "DeepDemo.myproj"), {
+        "name": "DeepDemo", "startup_scene": "scenes/DeepDemo.scene",
+    })
 
     _write_json(os.path.join(ext_b, "extension.json"), {
         "id": "uext_other", "name": "Other Extension", "version": "1.0.0",
@@ -178,9 +181,27 @@ def main() -> int:
         demo_b = os.path.join(ext_b, "Examples", "Demo", "Demo.myproj")
         extra = os.path.join(ext_a, "ExtraExamples", "Extra", "Extra.myproj")
         injected_src = os.path.join(ext_a, "Examples", "Injected", "Injected.myproj")
+        deep_demo = os.path.join(ext_a, "Examples", "BCI", "SSVEP", "DeepDemo", "DeepDemo.myproj")
         check("extension bundled example visible", os.path.abspath(demo_a) in by_path)
         check("second extension bundled example visible", os.path.abspath(demo_b) in by_path)
         check("ctx.examples extra root visible", os.path.abspath(extra) in by_path)
+        check("nested extension example visible in flat catalog",
+              os.path.abspath(deep_demo) in by_path)
+        tree = UIManager._example_menu_tree()
+        bci_menu = next((n for n in tree if n.get("kind") == "menu" and n.get("label") == "BCI"), None)
+        ssvep_menu = next(
+            (n for n in (bci_menu or {}).get("children", [])
+             if n.get("kind") == "menu" and n.get("label") == "SSVEP"),
+            None,
+        )
+        deep_node = next(
+            (n for n in (ssvep_menu or {}).get("children", [])
+             if n.get("kind") == "project" and n.get("label") == "DeepDemo"),
+            None,
+        )
+        check("nested extension example forms cascading submenu with manifest provider",
+              deep_node is not None and deep_node.get("provider") == "@ACME",
+              str(deep_node))
         check("extension provider from manifest", UIManager._example_provider(demo_a) == "@ACME")
         check("second extension provider from manifest",
               UIManager._example_provider(demo_b) == "@OTHER")
@@ -212,6 +233,10 @@ def main() -> int:
               os.path.abspath(user_injected) in after)
 
         ExtensionManager.disable("uext_other")
+        hints = {ext_id: count for _name, count, ext_id in UIManager._disabled_example_hints()}
+        check("disabled extension hints recursively count nested examples",
+              hints.get("uext_examples") == 3 and hints.get("uext_other") == 1,
+              str(hints))
         check("all extension roots removed after disable",
               not ExtensionExamplesRegistry.roots(), str(ExtensionExamplesRegistry.roots()))
         check("no extension root remains in menu",

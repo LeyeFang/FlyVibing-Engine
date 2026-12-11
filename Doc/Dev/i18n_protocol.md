@@ -16,6 +16,6 @@ engine-editor-cli doc show dev/i18n_protocol#<节号|标题片段>      # 单节
 engine-editor-cli doc search <关键词>                    # 跨主题检索
 ```
 
-章节：1 主旨 · 2 角色分工 · 3 键规范 · 4 不翻译边界表（**唯一裁决处**） · 5 运行时契约（`Application/Editor/I18n.py`） · 6 守卫三层（验证机制） · 7 新增语言 Runbook（全量适配门槛） · 8 语言表（当前） · 9 迁移棘轮与现状 · 10 证据与测试映射 · 11 扩展侧约定（[M1] 落地）
+章节：1 主旨 · 2 角色分工 · 3 键规范 · 4 不翻译边界表（唯一裁决处） · 5 运行时契约（Application/Editor/I18n.py） · 6 守卫三层（验证机制） · 7 新增语言 Runbook（全量适配门槛） · 8 语言表（当前） · 9 迁移棘轮与现状 · 10 证据与测试映射 · 11 扩展侧约定（[M1] 落地）
 
 内容权威（唯一）：工具仓 `packages/editor-mcp/src/engine_editor_mcp/docs_content/dev/i18n_protocol.md`。

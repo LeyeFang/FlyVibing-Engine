@@ -1,14 +1,23 @@
 """
 节点编辑器 — 各节点类型的内联控件 (Widget)。
 
-采用注册表模式：核心节点类型的 widget 函数通过 @register 装饰器注册，
-panel.py 只需调用 draw_node_widgets(nid, inst, canvas) 即可自动分发。
-扩展节点优先使用 node_pack.py 的声明式 `fields`（由 _draw_declared_fields
-通用渲染）；只有需要复杂交互时才在核心添加 @register 自定义控件。
+采用注册表模式：
+- 核心节点类型的 widget 函数通过 @register 装饰器注册；
+- 扩展节点优先使用 node_pack.py 的声明式 `fields`（由 _draw_declared_fields 通用渲染），
+  复杂联动控件由扩展目录自持 `node_widgets.py`（manifest `node_widgets` 或约定名，
+  由 `discover_extension_widgets()` 在编辑器侧自动发现）或经 `ctx.ui.register_node_widget()`
+  动态注册；
+- panel.py 只需调用 draw_node_widgets(nid, inst, canvas) 即可自动分发。
 """
 
 from __future__ import annotations
 
+import importlib
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
 from typing import Callable
 
 from imgui_bundle import imgui
@@ -17,19 +26,25 @@ from Application.Core.NodeGraph.component_registry import (
     get_properties,
     get_registered_component_names,
 )
+from Application.Editor.I18n import t
 # ═══════════════════════════════════════════════════════════════
-# Widget 注册表
+# Widget 注册表（核心 + 扩展插件化注册）
 # ═══════════════════════════════════════════════════════════════
 
 _WIDGET_REGISTRY: dict[str, Callable] = {}
+# node_type -> (owner, source) — 仅记录扩展注册项；核心 @register 不在此表且不可被扩展覆盖。
+# source: "discovered"（扩展目录 node_widgets.py，随画布编辑长期可用）
+#       | "runtime"（ctx.ui.register_node_widget，随 ExtensionUI.purge 回收）
+_WIDGET_OWNERS: dict[str, tuple[str, str]] = {}
+_EXTENSIONS_DISCOVERED: bool = False
 
 
 def register(node_type: str):
-    """装饰器：将函数注册为指定 node_type 的 widget 绘制函数。
+    """装饰器：将函数注册为指定核心 node_type 的 widget 绘制函数。
 
     使用方式:
-        @register("SerialSend")
-        def _draw_serial_send_widgets(nid, inst, canvas): ...
+        @register("VarSet")
+        def _draw_var_set_widgets(nid, inst, canvas): ...
     """
     def decorator(fn: Callable) -> Callable:
         _WIDGET_REGISTRY[node_type] = fn
@@ -37,11 +52,227 @@ def register(node_type: str):
     return decorator
 
 
+def register_extension_widget(
+    owner: str,
+    node_type: str,
+    fn: Callable,
+    *,
+    source: str = "runtime",
+) -> None:
+    """为扩展节点注册卡片内联控件（编辑器侧入口；禁止覆盖核心或其他扩展的控件）。"""
+    owner_key = str(owner or "").strip()
+    type_key = str(node_type or "").strip()
+    if not owner_key:
+        raise ValueError("owner must not be empty")
+    if not type_key:
+        raise ValueError("node_type must not be empty")
+    if not callable(fn):
+        raise TypeError(f"widget draw_fn for {type_key!r} must be callable")
+    if source not in ("discovered", "runtime"):
+        raise ValueError(f"invalid widget source: {source!r}")
+
+    if type_key in _WIDGET_REGISTRY:
+        existing = _WIDGET_OWNERS.get(type_key)
+        if existing is None:
+            raise ValueError(f"cannot override core node widget: {type_key!r}")
+        if existing[0] != owner_key:
+            raise ValueError(
+                f"node widget {type_key!r} already registered by {existing[0]!r}"
+            )
+    _WIDGET_REGISTRY[type_key] = fn
+    _WIDGET_OWNERS[type_key] = (owner_key, source)
+
+
+def unregister_extension_widget(
+    owner: str,
+    node_type: str,
+    *,
+    include_discovered: bool = False,
+) -> bool:
+    """注销指定扩展注册的单个节点控件（仅允许注销自己的注册项）。"""
+    owner_key = str(owner or "").strip()
+    type_key = str(node_type or "").strip()
+    existing = _WIDGET_OWNERS.get(type_key)
+    if existing is None or existing[0] != owner_key:
+        return False
+    if existing[1] == "discovered" and not include_discovered:
+        return False
+    _WIDGET_OWNERS.pop(type_key, None)
+    _WIDGET_REGISTRY.pop(type_key, None)
+    return True
+
+
+def unregister_extension_widgets(
+    owner: str,
+    *,
+    include_discovered: bool = False,
+) -> list[str]:
+    """批量注销某扩展的节点控件（默认只回收 runtime 注册项；热重载可传 include_discovered=True）。"""
+    owner_key = str(owner or "").strip()
+    removed: list[str] = []
+    for type_key, (rec_owner, rec_source) in list(_WIDGET_OWNERS.items()):
+        if rec_owner != owner_key:
+            continue
+        if rec_source == "discovered" and not include_discovered:
+            continue
+        _WIDGET_OWNERS.pop(type_key, None)
+        _WIDGET_REGISTRY.pop(type_key, None)
+        removed.append(type_key)
+    return sorted(removed)
+
+
+def has_registered_widget(node_type: str) -> bool:
+    """查询节点类型是否拥有已注册的自定义卡片控件（触发惰性发现）。"""
+    if not _EXTENSIONS_DISCOVERED:
+        discover_extension_widgets()
+    return str(node_type) in _WIDGET_REGISTRY
+
+
+def widget_owner(node_type: str) -> str | None:
+    """返回扩展控件的归属 ext_id；核心控件或未注册返回 None。"""
+    rec = _WIDGET_OWNERS.get(str(node_type))
+    return rec[0] if rec is not None else None
+
+
+def _resolve_widget_file(ext_dir: Path, manifest: dict) -> Path | None:
+    """解析扩展的节点控件模块路径：manifest `node_widgets` 优先，缺省回退 `node_widgets.py`。"""
+    declared = manifest.get("node_widgets")
+    if declared is not None:
+        rel = str(declared).strip()
+        if not rel:
+            return None
+        candidate = (ext_dir / rel).resolve()
+        base = ext_dir.resolve()
+        try:
+            if os.path.commonpath([str(base), str(candidate)]) != str(base):
+                raise ValueError(f"node_widgets path escapes extension directory: {rel!r}")
+        except ValueError:
+            raise ValueError(f"node_widgets path escapes extension directory: {rel!r}")
+        return candidate if candidate.is_file() else None
+    convention = ext_dir / "node_widgets.py"
+    return convention if convention.is_file() else None
+
+
+def discover_extension_widgets(
+    roots: list[Path] | None = None,
+    *,
+    force: bool = False,
+) -> int:
+    """在编辑器侧发现并加载扩展自持的 `node_widgets.py`（幂等；运行时永不调用）。
+
+    协议：扩展模块导出 `register_widgets(register)`，其中 `register(node_type, draw_fn)`
+    已绑定该扩展的 `ext_id` 与 `source="discovered"`。单扩展加载失败只告警不拖垮编辑器。
+    """
+    global _EXTENSIONS_DISCOVERED
+    if roots is None:
+        if _EXTENSIONS_DISCOVERED and not force:
+            return 0
+        _EXTENSIONS_DISCOVERED = True
+        from Application.Core.NodeGraph.node_packs import NodePackRegistry
+        scan_roots = NodePackRegistry._manifest_roots()
+    else:
+        scan_roots = [Path(r) for r in roots if Path(r).is_dir()]
+
+    loaded = 0
+    seen_files: set[str] = set()
+    for root in scan_roots:
+        if not root.is_dir():
+            continue
+        for manifest_path in sorted(root.glob("*/extension.json")):
+            if "__pycache__" in manifest_path.parts:
+                continue
+            ext_dir = manifest_path.parent
+            try:
+                with open(manifest_path, "r", encoding="utf-8") as fh:
+                    manifest = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(manifest, dict):
+                continue
+            ext_id = str(manifest.get("id") or ext_dir.name).strip()
+            if not ext_id:
+                continue
+            try:
+                widget_path = _resolve_widget_file(ext_dir, manifest)
+            except ValueError as e:
+                print(f"[NodeWidgets] WARNING: {manifest_path}: {e}")
+                continue
+            if widget_path is None:
+                continue
+            resolved_key = str(widget_path.resolve())
+            if resolved_key in seen_files:
+                continue
+            seen_files.add(resolved_key)
+            try:
+                loaded += _load_widget_module(ext_id, widget_path, force=force)
+            except Exception as e:  # noqa: BLE001 — 单扩展坏控件不得拖垮编辑器
+                print(f"[NodeWidgets] WARNING: {widget_path}: {type(e).__name__}: {e}")
+    return loaded
+
+
+def _load_widget_module(ext_id: str, path: Path, *, force: bool = False) -> int:
+    mod_name = f"fve_ext_widgets_{ext_id}_{abs(hash(str(path.resolve()))) % 100000}"
+    if force and mod_name in sys.modules:
+        sys.modules.pop(mod_name, None)
+        importlib.invalidate_caches()
+    if mod_name in sys.modules:
+        module = sys.modules[mod_name]
+    else:
+        spec = importlib.util.spec_from_file_location(mod_name, str(path))
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load widget module: {path}")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[mod_name] = module
+        ext_dir = str(path.parent)
+        if ext_dir not in sys.path:
+            sys.path.insert(0, ext_dir)
+        try:
+            spec.loader.exec_module(module)
+        except Exception:
+            sys.modules.pop(mod_name, None)
+            raise
+
+    entry = getattr(module, "register_widgets", None) or getattr(module, "register", None)
+    if not callable(entry):
+        raise ValueError("node_widgets module must define register_widgets(register)")
+
+    count = 0
+
+    def _bind(node_type: str, draw_fn: Callable) -> None:
+        nonlocal count
+        register_extension_widget(ext_id, node_type, draw_fn, source="discovered")
+        count += 1
+
+    entry(_bind)
+    return count
+
+
+def reload_extension_widgets(
+    ext_id: str,
+    ext_dir: str | Path,
+    manifest: dict | None = None,
+) -> int:
+    """注销并从磁盘重新加载单个扩展的 `node_widgets.py`（热重载使用）。"""
+    unregister_extension_widgets(ext_id, include_discovered=True)
+    widget_path = _resolve_widget_file(Path(ext_dir), manifest or {})
+    if widget_path is None:
+        return 0
+    return _load_widget_module(ext_id, widget_path, force=True)
+
+
 def draw_node_widgets(nid: int, inst, canvas) -> None:
     """根据节点类型分发到自定义 widget；扩展节点无自定义控件时渲染声明字段。"""
+    if not _EXTENSIONS_DISCOVERED:
+        discover_extension_widgets()
     fn = _WIDGET_REGISTRY.get(inst.node_type)
     if fn:
-        fn(nid, inst, canvas)
+        if inst.node_type in _WIDGET_OWNERS:
+            try:
+                fn(nid, inst, canvas)
+            except Exception as e:  # noqa: BLE001 — 扩展控件异常不得拖垮节点编辑器帧
+                imgui.text_disabled(t("widget.ext.error", error=type(e).__name__))
+        else:
+            fn(nid, inst, canvas)
         return
     from Application.Core.NodeGraph.node_packs import NodePackRegistry
     fields = NodePackRegistry.fields_for(inst.node_type)

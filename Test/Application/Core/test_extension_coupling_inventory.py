@@ -9,15 +9,11 @@ O9（`GameRuntime` 裸 import 串并口扩展）修完后，用户问"是不是�
 |---|---|---|
 | A. 运行时启动/收尾 | 硬 import 扩展 | **已清零**（`OptionalExtensions` 接缝 + 本测试 §1） |
 | B. 核心实现归扩展的东西 | 183 行别名台账住在 core | **已迁移**（`Core/DeviceAliases` 只留能力凭据 + §2） |
-| C. 核心/编辑器**知道扩展节点类型名** | 约束规则 / 编辑器控件 / 布局提示 | **仍有，逐个登记在下面（棘轮）** |
-| D. 契约文档写死在 core | `graph_rules.py` 里 SPD/设备族/BCI 的说明 | 仍有（随 `.scene` 分发） |
+| C. 核心/编辑器**知道扩展节点类型名** | 约束规则 / 编辑器控件 / 布局提示 | **已清零（44 → 0）**（pack 扩展点 + `node_widgets.py` + 本测试 §3 零基线锁死） |
+| D. 契约文档写死在 core | `graph_rules.py` 里 SPD/设备族/BCI 的说明 | **已清零**（`ExtensionDocsRegistry` 加载时注入 + pack `rules`） |
 
-C 类不能"一口气"搬走：pack 目前只能声明 pins/fields/evaluator/menu，**没有**声明
-"我的引脚何时隐藏 / 我的 Init⇄Kill 配对规则 / 我的卡片有什么联动控件"的位置。
-搬它需要先设计 pack 扩展点，再让四个扩展族各自迁移 —— 那是另一件工程，不是收尾。
-
-所以这里把它做成**棘轮**：登记每个文件的引用数，只允许**减少**。任何新增
-（新文件、或某文件计数变大）立即 FAIL 并给出处理指引。
+Phase A 已把全部 44 处 C 类引用与 D 类规则文本迁移至对应扩展包；棘轮基线现锁定为 `0`，
+任何重新在引擎核心/运行时/编辑器中硬编码扩展节点类型名的改动都将立即 FAIL。
 
 TIER: core
 """
@@ -43,23 +39,10 @@ _failed: list[str] = []
 #: 唯一允许触碰 `Application.Functions` 的模块（运行时接缝）
 _SEAM = os.path.join("Application", "Core", "Extension", "OptionalExtensions.py")
 
-#: C 类棘轮基线 —— **只许减少**。搬走一处就把数字改小（或删掉整行）。
+#: C 类棘轮基线 —— 已于 Phase A 清零（44 → 0），不得回升。
 #: key = 相对仓库根的文件；value = 该文件引用"扩展自有节点类型名"的**代码**次数
 #: （AST 统计，文档字符串/注释不算）。
-COUPLING_BASELINE: dict[str, int] = {
-    # 核心约束引擎：设备池 / SigGen / Epoch / BCI 的 Init⇄Kill / 引用配对
-    # → 需要 pack 声明约束（约束规则归扩展）
-    "Application/Core/NodeGraph/graph_constraints.py": 19,
-    # 编辑器自动布局：给设备族节点留位置（纯观感，可延后）
-    "Application/Editor/UI/panels/node_editor/group_layout.py": 7,
-    # 扩展节点卡片控件（设备族 / Epoch / BCI）
-    "Application/Editor/UI/panels/node_editor/widgets/device_siggen.py": 5,
-    "Application/Editor/UI/panels/node_editor/widgets/epoch.py": 5,
-    "Application/Editor/UI/panels/node_editor/widgets/algorithm.py": 4,
-    "Application/Editor/UI/panels/node_editor/widgets/device_pool.py": 3,
-    # 引脚可见性规则（ParallelSend 在 manual 模式隐藏 Value）
-    "Application/Editor/UI/panels/node_editor/visible_pins.py": 1,
-}
+COUPLING_BASELINE: dict[str, int] = {}
 
 #: 扫描范围（引擎核心 / 运行时 / 编辑器 / 两个入口）
 _SCAN_DIRS = ("Application/Core", "Application/Runtime", "Application/Editor")

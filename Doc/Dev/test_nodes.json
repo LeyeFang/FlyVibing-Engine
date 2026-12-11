@@ -55,6 +55,20 @@
       "visualizes": []
     },
     {
+      "id": "core.doc_hygiene",
+      "path": "Test/Application/Core/test_doc_hygiene.py",
+      "tier": "core",
+      "kind": "contract",
+      "owner": "core",
+      "covers": [
+        "Doc/Dev/README.md",
+        "Doc/Dev/doc_cli_plan.md"
+      ],
+      "requires": [],
+      "exercises": [],
+      "visualizes": []
+    },
+    {
       "id": "core.input.input_pipeline",
       "path": "Test/Application/Core/Input/test_input_pipeline.py",
       "tier": "core",
@@ -105,7 +119,12 @@
       "tier": "core",
       "kind": "contract",
       "owner": "core",
-      "covers": [],
+      "covers": [
+        "Application.Core.NodeGraph",
+        "Application.Core.NodeGraph.canvas",
+        "Application.Core.NodeGraph.evaluator_engine",
+        "Application.Core.NodeGraph.node_packs"
+      ],
       "requires": [],
       "exercises": [],
       "visualizes": []
@@ -183,7 +202,10 @@
       "tier": "core",
       "kind": "contract",
       "owner": "core",
-      "covers": [],
+      "covers": [
+        "Utils.Dev.test_map",
+        "Doc/Dev/test_nodes.json"
+      ],
       "requires": [],
       "exercises": [],
       "visualizes": []
@@ -194,7 +216,13 @@
       "tier": "core",
       "kind": "contract",
       "owner": "core",
-      "covers": [],
+      "covers": [
+        "Application.Core.ThreadRegistry",
+        "Application.Core.Extension.ExtensionThreads",
+        "Application.Core.Engine",
+        "Application.Core.NodeGraph.graph_constraints",
+        "Application.Runtime.GameRuntime"
+      ],
       "requires": [],
       "exercises": [],
       "visualizes": []
@@ -391,7 +419,10 @@
       "tier": "core",
       "kind": "contract",
       "owner": "editor",
-      "covers": [],
+      "covers": [
+        "Application.Editor.EditorImguiLayer",
+        "Application.Editor.EditorHost"
+      ],
       "requires": [],
       "exercises": [],
       "visualizes": []
@@ -417,7 +448,12 @@
       "tier": "core",
       "kind": "contract",
       "owner": "editor",
-      "covers": [],
+      "covers": [
+        "Application.Editor.UI.UIManager",
+        "Application.Editor.UI.panels.ScenePanel",
+        "Application.Editor.UI.panels.SettingsPanel",
+        "Application.Editor.UI.panels.node_editor.panel"
+      ],
       "requires": [],
       "exercises": [],
       "visualizes": []
@@ -601,7 +637,12 @@
       "tier": "core",
       "kind": "integration",
       "owner": "editor",
-      "covers": [],
+      "covers": [
+        "Utils.Dev.Installer.release_layout",
+        "Utils.Dev.Installer.build_installer",
+        "Utils.Dev.Installer.package_release",
+        "Application/Functions/official_extensions.json"
+      ],
       "requires": [],
       "exercises": [],
       "visualizes": []
@@ -630,7 +671,10 @@
       "tier": "core",
       "kind": "integration",
       "owner": "editor",
-      "covers": [],
+      "covers": [
+        "Utils.Dev.test_map",
+        "Doc/Dev/ui_map.json"
+      ],
       "requires": [],
       "exercises": [],
       "visualizes": []
@@ -641,7 +685,12 @@
       "tier": "core",
       "kind": "contract",
       "owner": "editor",
-      "covers": [],
+      "covers": [
+        "Application.Editor.UI.UIManager",
+        "Application.Editor.UI.panels.ScenePanel",
+        "Application.Editor.I18n",
+        "Application.Core.Scene.ComponentRegistry"
+      ],
       "requires": [],
       "exercises": [],
       "visualizes": []
@@ -665,7 +714,10 @@
       "tier": "core",
       "kind": "integration",
       "owner": "extensions",
-      "covers": [],
+      "covers": [
+        "Application/Functions/official_extensions.json",
+        "Application.Editor.Extensions.ExtensionManager"
+      ],
       "requires": [],
       "exercises": [],
       "visualizes": []
@@ -719,7 +771,11 @@
       "tier": "core",
       "kind": "contract",
       "owner": "extensions",
-      "covers": [],
+      "covers": [
+        "Application.Editor.Extensions.ExtensionManager",
+        "Application.Core.Extension.ExtensionContext",
+        "Application.Core.Extension.ExtensionBase"
+      ],
       "requires": [],
       "exercises": [],
       "visualizes": []
@@ -734,7 +790,24 @@
         "Application.Core.Extension.ExtensionBase",
         "Application.Editor.Extensions.ExtensionManager",
         "Application.Editor.Extensions.ExtensionUI",
-        "Application.Editor.UI.UIManager"
+        "Application.Editor.UI.UIManager",
+        "Application.Editor.UI.panels.node_editor.widgets.core"
+      ],
+      "requires": [],
+      "exercises": [],
+      "visualizes": []
+    },
+    {
+      "id": "extensions.extension_reload",
+      "path": "Test/Application/Extensions/test_extension_reload.py",
+      "tier": "core",
+      "kind": "integration",
+      "owner": "extensions",
+      "covers": [
+        "Application.Editor.Extensions.ExtensionManager",
+        "Application.Core.NodeGraph.node_packs",
+        "Application.Editor.UI.panels.node_editor.widgets.core",
+        "Application.Editor.Services.LiveCommandServer"
       ],
       "requires": [],
       "exercises": [],
@@ -1342,7 +1415,11 @@
       "tier": "core",
       "kind": "integration",
       "owner": "nodegraph",
-      "covers": [],
+      "covers": [
+        "Application.Core.NodeGraph.canvas",
+        "Application.Core.NodeGraph.graph_rules",
+        "Application.Core.NodeGraph.validation.checks"
+      ],
       "requires": [],
       "exercises": [],
       "visualizes": []
@@ -1881,6 +1958,58 @@
       "covers": [
         "Application.Core.Extension.OptionalExtensions",
         "Application.Core.DeviceAliases"
+      ],
+      "requires": [],
+      "exercises": [],
+      "visualizes": []
+    },
+    {
+      "id": "core.extension_threads",
+      "path": "Test/Application/Core/test_extension_threads.py",
+      "tier": "core",
+      "kind": "unit",
+      "owner": "core",
+      "covers": [
+        "Application.Core.Extension.ExtensionThreads",
+        "Application.Core.Extension.ExtensionContext",
+        "Application.Core.ThreadRegistry",
+        "Application.Editor.Extensions.ExtensionManager"
+      ],
+      "requires": [],
+      "exercises": [],
+      "visualizes": []
+    },
+    {
+      "id": "core.extension_docs",
+      "path": "Test/Application/Core/test_extension_docs.py",
+      "tier": "core",
+      "kind": "contract",
+      "owner": "core",
+      "covers": [
+        "Application.Core.Extension.ExtensionDocs",
+        "Application.Core.NodeGraph.graph_rules",
+        "Application.Core.NodeGraph.node_packs",
+        "Application.Editor.Extensions.ExtensionManager",
+        "Application.Editor.Services.LiveCommandServer"
+      ],
+      "requires": [],
+      "exercises": [],
+      "visualizes": []
+    },
+    {
+      "id": "editor.agent_acp",
+      "path": "Test/Application/Editor/test_agent_acp.py",
+      "tier": "core",
+      "kind": "integration",
+      "owner": "editor",
+      "covers": [
+        "Application.Editor.Agent.AcpClient",
+        "Application.Editor.Agent.AcpPresets",
+        "Application.Editor.Agent.AgentService",
+        "Application.Editor.EditorSettings",
+        "Application.Editor.UI.panels.AgentPanel",
+        "Application.Editor.UI.panels.SettingsPanel",
+        "Application.Editor.UI.UIManager"
       ],
       "requires": [],
       "exercises": [],

@@ -16,6 +16,6 @@ engine-editor-cli doc show dev/threading_protocol#<节号|标题片段>      # �
 engine-editor-cli doc search <关键词>                    # 跨主题检索
 ```
 
-章节：1 线程清单（2026-10-05 实况, `threads.snapshot` 可随时核对） · 2 跨线程三通道（只许这三种）+ 禁止项 · 3 新线程检查单（四步，缺一不可） · 4 实时探针（人 / agent 双通道） · 5 压力 / 竞态测试（已落地） · 6 启动/就绪与边界守卫（已落地）
+章节：1 线程清单（2026-10-05 实况, threads.snapshot 可随时核对） · 2 跨线程三通道（只许这三种）+ 禁止项 · 3 新线程检查单（四步，缺一不可） · 4 实时探针（人 / agent 双通道） · 5 压力 / 竞态测试（已落地） · 6 启动/就绪与边界守卫（已落地）
 
 内容权威（唯一）：工具仓 `packages/editor-mcp/src/engine_editor_mcp/docs_content/dev/threading_protocol.md`。

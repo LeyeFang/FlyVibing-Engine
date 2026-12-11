@@ -8,6 +8,10 @@
   "capabilities": ["ops", "nodes", "ui", "graph"],
   "entry": "extension.py:create_extension",
   "requires": [],
+  "docs": {
+    "summary": "Serial/parallel hardware triggers (`SerialSend`, `ParallelSend`), `@alias` device manager, and live comm monitor.",
+    "when_to_use": "Use when sending COM/LPT hardware triggers, managing `@alias` port bindings, or probing serial/parallel devices."
+  },
   "device_aliases": {
     "module": "device_registry",
     "dir": "."

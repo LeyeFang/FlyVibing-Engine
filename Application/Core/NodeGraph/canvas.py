@@ -10,7 +10,7 @@ from typing import Optional
 
 from .data_model import NodeInstance, LinkInstance, _gen_id
 from .node_types import _TYPES
-from .graph_rules import _NODE_GRAPH_RULES
+from .graph_rules import get_node_graph_rules
 from . import data_model  # 用于访问 _next_id
 from Application.Core.Scene.DataContract import DataContract, register_contract
 
@@ -293,7 +293,7 @@ class NodeCanvas(DataContract):
             "nodes": nodes_dict,
             "links": links_dict,
             "next_id": max_id + 1,
-            "_rules": _NODE_GRAPH_RULES,
+            "_rules": get_node_graph_rules(),
         }
         if self.node_groups:
             result["node_groups"] = self.node_groups

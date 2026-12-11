@@ -1,6 +1,6 @@
 # 运行时场景 / 游戏内 GUI / 输入 — 下一阶段规划（v1）
 
-> 状态：**B2 输入队列/事件节点已落地（2026-10-31）**；B0（Utils 虚拟输入）、B1（UIWidget/UISystem）、B3 modal/焦点仍待推进；A1-A3 待复核。本文件是设计讨论稿，与已实现部分不一致处以实现为准。
+> 状态：**B2 输入队列/事件节点与 M0–M2 运行期 UI 组件已落地**（`UICanvas`/`UIRect`/`UIPanel`/`UILabel`/`UIButton`/`UIToggle`/`UISlider`/`UISelect` 及 UI 节点见 `runtime_ui_protocol.md`）；B0（Utils 虚拟输入高层封装）、B3（popup/modal/焦点通用化）与 A1–A3（运行时场景切换）仍待推进。本文件保留前期设计讨论，与已实现部分不一致处以 `runtime_ui_protocol.md` 与源码为准。
 > B2 已提供 `RuntimeInputLayer` + `RuntimeInputFrame`、`OnKeyPressed` / `OnKeyReleased` / `OnMouseClicked`、`IsKeyDown` / `IsMouseButtonDown` / `GetMousePosition`，PIE 与导出均压入输入层；ESC 默认安全关闭，`set_escape_exit(False)` 后由节点接管。UI 命中与 modal 焦点仍需 B1/B3。
 > 关联：`node_editor_protocol.md`、`runtime_packaging_protocol.md`、`threading_protocol.md`、`rendering_protocol.md`、`text_protocol.md`、`media_protocol.md`。
 

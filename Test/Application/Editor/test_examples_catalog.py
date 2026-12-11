@@ -101,6 +101,72 @@ def main() -> int:
                   UIManager._example_provider(community) == "@ACME")
             check("user example defaults to @Community",
                   UIManager._example_provider(no_provider) == "@Community")
+
+            # ── 级联子菜单 + 叶节点防下钻 + vendor/空目录跳过 ──
+            deep = os.path.join(user_root, "SSVEP", "Flicker", "SSVEP_40Hz", "SSVEP_40Hz.myproj")
+            os.makedirs(os.path.join(os.path.dirname(deep), "scenes"))
+            os.makedirs(os.path.join(os.path.dirname(deep), "Assets"))
+            with open(deep, "w", encoding="utf-8") as fh:
+                json.dump({"name": "SSVEP_40Hz"}, fh)
+            # 工程内 Assets/scenes 即使含同名 .myproj 也不得再向下钻
+            stray = os.path.join(os.path.dirname(deep), "scenes", "Stray.myproj")
+            with open(stray, "w", encoding="utf-8") as fh:
+                json.dump({"name": "Stray"}, fh)
+            # 空目录 / vendor / output 均应跳过
+            os.makedirs(os.path.join(user_root, "EmptyCategory"))
+            venv_fake = os.path.join(user_root, ".venv-demo", "Bad", "Bad.myproj")
+            os.makedirs(os.path.dirname(venv_fake))
+            with open(venv_fake, "w", encoding="utf-8") as fh:
+                json.dump({"name": "Bad"}, fh)
+            dist_fake = os.path.join(user_root, "dist", "BadDist", "BadDist.myproj")
+            os.makedirs(os.path.dirname(dist_fake))
+            with open(dist_fake, "w", encoding="utf-8") as fh:
+                json.dump({"name": "BadDist"}, fh)
+            # 分类与示例同名（Category/Category/Category.myproj）不得被扁平吞掉
+            same_cat = os.path.join(user_root, "MotorImagery", "MotorImagery", "MotorImagery.myproj")
+            os.makedirs(os.path.dirname(same_cat))
+            with open(same_cat, "w", encoding="utf-8") as fh:
+                json.dump({"name": "MotorImagery"}, fh)
+
+            tree = UIManager._example_menu_tree()
+            top_menus = {n["label"]: n for n in tree if n.get("kind") == "menu"}
+            top_projs = {n["label"]: n for n in tree if n.get("kind") == "project"}
+            check("flat user project remains top-level leaf", "Community" in top_projs, str(list(top_projs)))
+            check("nested SSVEP category forms submenu", "SSVEP" in top_menus, str(list(top_menus)))
+            check("same-named nested category retains submenu",
+                  "MotorImagery" in top_menus, str(list(top_menus)))
+            check("empty/vendor/output dirs skipped",
+                  "EmptyCategory" not in top_menus and ".venv-demo" not in top_menus
+                  and "dist" not in top_menus, str(list(top_menus)))
+            ssvep_sub = {n["label"]: n for n in (top_menus.get("SSVEP", {}).get("children") or [])}
+            check("nested level-2 Flicker submenu present", "Flicker" in ssvep_sub, str(list(ssvep_sub)))
+            flicker_leaf = {n["label"]: n for n in (ssvep_sub.get("Flicker", {}).get("children") or [])}
+            check("level-3 SSVEP_40Hz leaf present",
+                  (flicker_leaf.get("SSVEP_40Hz") or {}).get("path") == deep,
+                  str(flicker_leaf))
+            flat_catalog = dict(UIManager._example_projects())
+            check("stray .myproj inside project/scenes blocked by leaf stop",
+                  "Stray" not in flat_catalog and "SSVEP_40Hz" in flat_catalog,
+                  str(list(flat_catalog)))
+
+            # Headless ImGui smoke render of _draw_example_tree
+            from imgui_bundle import imgui
+            ctx = imgui.create_context()
+            try:
+                io = imgui.get_io()
+                io.display_size = imgui.ImVec2(800, 600)
+                io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
+                io.fonts.add_font_default()
+                imgui.new_frame()
+                if imgui.begin_main_menu_bar():
+                    if imgui.begin_menu("File"):
+                        UIManager._draw_example_tree(tree)
+                        imgui.end_menu()
+                    imgui.end_main_menu_bar()
+                imgui.end_frame()
+                check("headless ImGui _draw_example_tree renders cleanly", True)
+            finally:
+                imgui.destroy_context(ctx)
         finally:
             for key, value in old.items():
                 if value is None:

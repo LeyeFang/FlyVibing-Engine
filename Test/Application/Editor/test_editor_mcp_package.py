@@ -1,7 +1,7 @@
 """
 EditorMcp 独立包离线测试（无引擎、无 GUI）:
 
-  1. op 注册表 vs 引擎 LiveCommandServer 完整性（75 ops）
+  1. op 注册表 vs 引擎 LiveCommandServer 完整性（82 ops）
   2. MCP 档位: lite 6 工具 / schema 预算; full 恢复旧 45 工具 + engine_launch
   3. 兼容符号（dev shim / E2E 脚本契约）: _send/_send_raw/_capture_png/...
   4. CLI: ops / help / call（离线友好错误）/ batch / exec / 未知 op
@@ -120,7 +120,7 @@ def test_registry() -> None:
     src = os.path.join(ROOT, "Application", "Editor", "Services", "LiveCommandServer.py")
     with open(src, encoding="utf-8") as fh:
         engine_ops = set(re.findall(r'"([a-z_]+\.[a-z_.]+)":\s*cls\._op_', fh.read()))
-    check("engine ops found (82)", len(engine_ops) == 82, str(sorted(engine_ops)))
+    check("engine ops found (84)", len(engine_ops) == 84, str(sorted(engine_ops)))
     check("registry covers engine ops", engine_ops <= set(ops.OPS), str(engine_ops - set(ops.OPS)))
     check("no extra registry ops", set(ops.OPS) <= engine_ops, str(set(ops.OPS) - engine_ops))
     check("aliases resolve", ops.resolve("editor_run_pie") == ("sim.play", {}), str(ops.resolve("editor_run_pie")))
@@ -224,7 +224,7 @@ def test_compat() -> None:
         "main",
     ):
         check(f"server.{name}", hasattr(server, name))
-    check("version 0.6.1", __version__ == "0.6.1", __version__)
+    check("version 0.8.0", __version__ == "0.8.0", __version__)
     check("default port 8977", server.DEFAULT_PORT == 8977)
     os.environ["MGE_EDITOR_MCP_PORT"] = "9123"
     try:
@@ -320,11 +320,12 @@ def test_cli() -> None:
 def test_setup() -> None:
     print("-- 5. setup（skill + mcp.json）--")
     with tempfile.TemporaryDirectory() as tmp:
-        code, out, err = _run_cli(["setup", "--workspace", tmp, "--dry-run"])
+        # setup 默认按 --target auto 探测 .vscode/.claude 等标记；空临时目录需显式指定 --target vscode
+        code, out, err = _run_cli(["setup", "--workspace", tmp, "--target", "vscode", "--dry-run"])
         check("setup dry-run exit 0", code == 0, err)
         check("dry-run mentions skill", "[dry-run] skill" in out, out)
 
-        code, out, err = _run_cli(["setup", "--workspace", tmp])
+        code, out, err = _run_cli(["setup", "--workspace", tmp, "--target", "vscode"])
         check("setup exit 0", code == 0, err)
         skill_md = os.path.join(tmp, ".github", "skills", "engine-editor", "SKILL.md")
         ops_md = os.path.join(tmp, ".github", "skills", "engine-editor", "references", "ops.md")
@@ -343,8 +344,8 @@ def test_setup() -> None:
                 json.dumps(entry, ensure_ascii=False),
             )
 
-        code, out, err = _run_cli(["setup", "--workspace", tmp, "--port", "8988",
-                                   "--engine-root", ROOT])
+        code, out, err = _run_cli(["setup", "--workspace", tmp, "--target", "vscode",
+                                   "--port", "8988", "--engine-root", ROOT])
         check("setup --port exit 0", code == 0, err)
         if os.path.isfile(mcp_path):
             with open(mcp_path, encoding="utf-8") as fh:
@@ -357,7 +358,7 @@ def test_setup() -> None:
                   entry.get("env", {}).get("MGE_ENGINE_ROOT") == ROOT,
                   json.dumps(entry, ensure_ascii=False))
 
-        code, out, err = _run_cli(["setup", "--workspace", tmp, "--uninstall"])
+        code, out, err = _run_cli(["setup", "--workspace", tmp, "--target", "vscode", "--uninstall"])
         check("uninstall exit 0", code == 0, err)
         check("skill removed", not os.path.exists(skill_md))
         if os.path.isfile(mcp_path):
@@ -415,9 +416,10 @@ def test_doc() -> None:
     except ValueError as e:
         check("tool unknown raises ValueError", "未知工具" in str(e), str(e))
 
-    # 迁移约束: 内容在 CLI (docs_content), 引擎仓 Doc/** 只留指针 stub — 一一对应
+    # 迁移约束: 内容在 CLI (docs_content), 引擎仓 Doc/** 只留指针 stub — 一一对应且章节行同步
     area_dirs = {"dev": "Doc/Dev", "extdev": "Doc/ExtDev"}
     missing: list[str] = []
+    chapter_mismatch: list[str] = []
     for topic, _path in doclib._iter_topics():
         area, name = topic.split("/", 1)
         stub = os.path.join(ROOT, *area_dirs[area].split("/"), f"{name}.md")
@@ -427,7 +429,20 @@ def test_doc() -> None:
         text = open(stub, encoding="utf-8").read()
         if f"doc show {topic}" not in text:
             missing.append(topic)
+            continue
+        expected_chap = f"章节：{doclib.format_h2_chapters(open(_path, encoding='utf-8').read())}"
+        chap_lines = [ln.strip() for ln in text.splitlines() if ln.strip().startswith("章节：")]
+        if expected_chap not in chap_lines:
+            chapter_mismatch.append(topic)
     check("engine Doc stubs point at CLI", not missing, str(missing))
+    check("engine Doc stub chapters match docs_content H2", not chapter_mismatch, str(chapter_mismatch))
+
+    ex_outline = doclib.outline("extdev/example_development")
+    check(
+        "fenced headings excluded from outline",
+        "范式" not in ex_outline and "时间线" not in ex_outline,
+        ex_outline[:300],
+    )
 
 
 def test_wheel() -> None:

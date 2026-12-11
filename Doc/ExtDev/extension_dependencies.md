@@ -10,6 +10,8 @@ engine-editor-cli doc outline extdev/extension_dependencies
 engine-editor-cli doc show extdev/extension_dependencies#<节号|标题片段>
 ```
 
+章节：0 一句话 · 1 为什么必须显式声明（2026-11-14 事故） · 2 完整语法 · 3 两种 mode 的语义差别（不要混） · 4 强制点（导出会挡下来） · 5 自检工具 · 6 成品侧行为（PlayerBootstrap） · 7 导出清单里的样子 · 8 导出瘦身（同批） · 9 常见问题
+
 一句话结论（写依赖声明前先记住这四条）：
 
 1. `python.mode/path/probe` 只描述**编辑器**用哪个解释器，**不描述成品**；

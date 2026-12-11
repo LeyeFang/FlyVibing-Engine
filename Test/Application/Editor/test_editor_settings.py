@@ -178,14 +178,16 @@ def main() -> int:
     # ═══════════════════════════════════════════════════════════
     print("-- 6. settings page registry --")
     ids = [p.id for p in SettingsPanel.pages()]
-    check("内置四页 (common / export / extensions / debug 同级)",
-          ids == ["common", "export", "extensions", "debug"], str(ids))
+    check("内置五页 (common / export / extensions / agent / debug 同级)",
+          ids == ["common", "export", "extensions", "agent", "debug"], str(ids))
     check("Export 页来自迁移 (order=10)",
           [p.order for p in SettingsPanel.pages() if p.id == "export"] == [10])
     # 2026-11-10: 扩展管理从主菜单栏移到设置页 —— 该页必须存在且排在 debug 之前，
     # 保证「无面板扩展 / 停用扩展」始终有一个可达入口。
     check("Extensions 页存在 (order=20, 扩展管理唯一入口)",
           [p.order for p in SettingsPanel.pages() if p.id == "extensions"] == [20])
+    check("Agent 页存在 (order=25, ACP 设置入口)",
+          [p.order for p in SettingsPanel.pages() if p.id == "agent"] == [25])
     check("Debug 页 (order=30)",
           [p.order for p in SettingsPanel.pages() if p.id == "debug"] == [30])
     pid = SettingsPanel.register_page(
@@ -193,7 +195,7 @@ def main() -> int:
     check("register_page 返回 id", pid == "demo")
     check("排序按 (order, id)",
           [p.id for p in SettingsPanel.pages()]
-          == ["common", "demo", "export", "extensions", "debug"],
+          == ["common", "demo", "export", "extensions", "agent", "debug"],
           str([p.id for p in SettingsPanel.pages()]))
     try:
         SettingsPanel.register_page(SettingsPage(id="demo", title_key="demo", draw_fn=lambda: None))
@@ -215,7 +217,7 @@ def main() -> int:
     check("unregister_page 未命中 false", SettingsPanel.unregister_page("demo") is False)
     check("测试不留垃圾页",
           [p.id for p in SettingsPanel.pages()]
-          == ["common", "export", "extensions", "debug"],
+          == ["common", "export", "extensions", "agent", "debug"],
           str([p.id for p in SettingsPanel.pages()]))
 
     # ═══════════════════════════════════════════════════════════
@@ -248,18 +250,18 @@ def main() -> int:
     except KeyError:
         check("settings.set 未知键 -> KeyError", True)
 
-    # ── 8. 默认工作区可见性（一个面板三个标签页）──
+    # ── 8. 默认工作区可见性（一个面板四个主标签页）──
     print("-- 8. default layout visibility --")
     import inspect
     from Application.Editor.UI.UIManager import UIManager
     from Application.Editor.Extensions.ExtensionUI import ExtensionUI
     check("Settings 默认隐藏", SettingsPanel.visible is False)
-    check("默认可见面板 = Scene/Resources/Node Editor",
-          UIManager.DEFAULT_VISIBLE_PANELS == {"Scene", "Resources", "Node Editor"},
+    check("默认可见面板 = Scene/Resources/Node Editor/Agent",
+          UIManager.DEFAULT_VISIBLE_PANELS == {"Scene", "Resources", "Node Editor", "Agent"},
           str(UIManager.DEFAULT_VISIBLE_PANELS))
-    check("默认标签顺序 = Scene -> Resources -> Node Editor",
+    check("默认标签顺序 = Scene -> Resources -> Node Editor -> Agent",
           tuple(UIManager.DEFAULT_PANEL_ORDER) ==
-          ("Scene", "Resources", "Node Editor"),
+          ("Scene", "Resources", "Node Editor", "Agent"),
           str(UIManager.DEFAULT_PANEL_ORDER))
     check("默认停靠 = 菜单栏下完整宽度",
           abs(UIManager.DEFAULT_DOCK_RIGHT_FRACTION - 1.0) < 1e-9,

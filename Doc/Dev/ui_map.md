@@ -26,11 +26,14 @@ editor.shell [screen] owner=UIManager  actions=editor.quit
   - editor.panel.settings [panel] owner=SettingsPanel  when=panel.settings.visible actions=settings.get,settings.set,debug.events
     - editor.settings.common [page] owner=SettingsPanel  when=panel.settings.visible actions=settings.get,settings.set
     - editor.settings.export [page] owner=SettingsPanel  when=panel.settings.visible actions=settings.get,settings.set
+    - editor.settings.extensions [page] owner=SettingsPanel  when=panel.settings.visible actions=extension.list,extension.enable,extension.disable,extension.reload
+    - editor.settings.agent [page] owner=SettingsPanel  when=panel.settings.visible actions=settings.get,settings.set
     - editor.settings.debug [page] owner=SettingsPanel  when=panel.settings.visible actions=debug.events,settings.get,settings.set
   - dialog.file [dialog] owner=FileDialog  when=dialog.file.open
   - extension.window [window] owner=ExtensionUI  when=extension.window.visible
   - editor.menu.help [menu] owner=UIManager  when=editor.workspace
   - editor.panel.hotkeys [panel] owner=HotkeysPanel  when=panel.hotkeys.visible actions=hotkeys.list
+  - editor.panel.agent [panel] owner=AgentPanel  when=panel.agent.visible actions=ui.panel,settings.get
 ```
 
 ## 控件
@@ -58,8 +61,11 @@ editor.shell [screen] owner=UIManager  actions=editor.quit
 | `editor.panel.settings` | `panel` | `SettingsPanel` | panel.settings.visible | settings.get, settings.set, debug.events | editor.editor_settings, editor.i18n_coverage | panels_smoke | `Application/Editor/UI/panels/SettingsPanel.py` |
 | `editor.settings.common` | `page` | `SettingsPanel` | panel.settings.visible | settings.get, settings.set | editor.editor_settings, editor.i18n_coverage | panels_smoke | `Application/Editor/UI/panels/SettingsPanel.py` |
 | `editor.settings.export` | `page` | `SettingsPanel` | panel.settings.visible | settings.get, settings.set | editor.editor_settings, editor.pie_settings | panels_smoke | `Application/Editor/UI/panels/SettingsPanel.py` |
+| `editor.settings.extensions` | `page` | `SettingsPanel` | panel.settings.visible | extension.list, extension.enable, extension.disable, extension.reload | editor.editor_settings, extensions.extension_activation, extensions.extension_reload | panels_smoke | `Application/Editor/UI/panels/SettingsPanel.py` |
+| `editor.settings.agent` | `page` | `SettingsPanel` | panel.settings.visible | settings.get, settings.set | editor.agent_acp, editor.editor_settings, editor.i18n_coverage | panels_smoke | `Application/Editor/UI/panels/SettingsPanel.py` |
 | `editor.settings.debug` | `page` | `SettingsPanel` | panel.settings.visible | debug.events, settings.get, settings.set | editor.debug_report, editor.i18n_coverage | panels_smoke | `Application/Editor/UI/panels/SettingsPanel.py` |
 | `dialog.file` | `dialog` | `FileDialog` | dialog.file.open | - | editor.utils_layout | menu_smoke | `Application/Editor/UI/FileDialog.py` |
 | `extension.window` | `window` | `ExtensionUI` | extension.window.visible | - | extensions.extension_ui, extensions.virtual_panel | - | `Application/Editor/Extensions/ExtensionUI.py` |
 | `editor.menu.help` | `menu` | `UIManager` | editor.workspace | - | core.hotkeys | - | `Application/Editor/UI/UIManager.py` |
 | `editor.panel.hotkeys` | `panel` | `HotkeysPanel` | panel.hotkeys.visible | hotkeys.list | core.hotkeys | - | `Application/Editor/UI/panels/HotkeysPanel.py` |
+| `editor.panel.agent` | `panel` | `AgentPanel` | panel.agent.visible | ui.panel, settings.get | editor.agent_acp, editor.editor_settings, editor.i18n_coverage | - | `Application/Editor/UI/panels/AgentPanel.py` |

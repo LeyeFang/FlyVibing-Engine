@@ -20,7 +20,8 @@
     "graph.group.delete",
     "instance.info",
     "instance.describe",
-    "extension.python"
+    "extension.python",
+    "extension.docs"
   ],
   "states": [
     {
@@ -80,6 +81,13 @@
     {
       "id": "panel.settings.visible",
       "label": "Settings panel visible",
+      "requires": [
+        "editor.workspace"
+      ]
+    },
+    {
+      "id": "panel.agent.visible",
+      "label": "Agent chat panel visible",
       "requires": [
         "editor.workspace"
       ]
@@ -638,6 +646,8 @@
       "opens": [
         "editor.settings.common",
         "editor.settings.export",
+        "editor.settings.extensions",
+        "editor.settings.agent",
         "editor.settings.debug"
       ],
       "tests": [
@@ -689,6 +699,58 @@
       "tests": [
         "editor.editor_settings",
         "editor.pie_settings"
+      ],
+      "scenarios": [
+        "panels_smoke"
+      ]
+    },
+    {
+      "id": "editor.settings.extensions",
+      "label": "Settings / Extensions",
+      "kind": "page",
+      "parent": "editor.panel.settings",
+      "owner": "SettingsPanel",
+      "source": "Application/Editor/UI/panels/SettingsPanel.py",
+      "visible_when": [
+        "panel.settings.visible"
+      ],
+      "actions": [
+        "extension.list",
+        "extension.enable",
+        "extension.disable",
+        "extension.reload"
+      ],
+      "opens": [],
+      "tests": [
+        "editor.editor_settings",
+        "extensions.extension_activation",
+        "extensions.extension_reload"
+      ],
+      "scenarios": [
+        "panels_smoke"
+      ]
+    },
+    {
+      "id": "editor.settings.agent",
+      "label": "Settings / Agent",
+      "kind": "page",
+      "parent": "editor.panel.settings",
+      "owner": "SettingsPanel",
+      "source": "Application/Editor/UI/panels/SettingsPanel.py",
+      "visible_when": [
+        "panel.settings.visible"
+      ],
+      "actions": [
+        "settings.get",
+        "settings.set"
+      ],
+      "opens": [
+        "editor.panel.agent"
+      ],
+      "tests": [
+        "editor.agent_acp",
+        "editor.editor_settings",
+        "editor.i18n_coverage"
       ],
       "scenarios": [
         "panels_smoke"
@@ -790,6 +852,30 @@
       "opens": [],
       "tests": [
         "core.hotkeys"
+      ],
+      "scenarios": []
+    },
+    {
+      "id": "editor.panel.agent",
+      "label": "Agent chat panel",
+      "kind": "panel",
+      "parent": "editor.shell",
+      "owner": "AgentPanel",
+      "source": "Application/Editor/UI/panels/AgentPanel.py",
+      "visible_when": [
+        "panel.agent.visible"
+      ],
+      "actions": [
+        "ui.panel",
+        "settings.get"
+      ],
+      "opens": [
+        "editor.settings.agent"
+      ],
+      "tests": [
+        "editor.agent_acp",
+        "editor.editor_settings",
+        "editor.i18n_coverage"
       ],
       "scenarios": []
     }

@@ -23,7 +23,7 @@ except (ImportError, OSError):
 
 # ── 运行时状态 ───────────────────────────────────────────────
 
-_io_thread: Optional[threading.Thread] = None
+_io_thread: Optional[object] = None
 _tx_queue: Queue = Queue()
 _lock = threading.Lock()
 _ports: dict[str, object] = {}          # "COM2:9600" → pyserial.Serial

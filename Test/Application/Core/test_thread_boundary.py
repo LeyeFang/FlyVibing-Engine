@@ -5,6 +5,7 @@
   R1  应用层 `Thread(` 启动点只允许出现在接线清单文件（禁止名单外新线程）
   R2  wired 类文件必须含 ThreadRegistry（注册/心跳已接线）; delegated 类校验被委托目标
   R3  evaluators/ 与 graph_constraints.py 零 threading 依赖（纯逻辑层）
+  R4  `Application/Functions/**` 扩展代码零裸 `Thread(`（必须经 `ctx.threads` / `ExtensionThreads` 登记）
 
 运行: python Utils/Dev/test_runner.py --only thread_boundary
 """
@@ -37,11 +38,10 @@ _SKIP_PATHS = (os.path.join(APP, "Functions", "Gtec"),)
 #   process-local  — 品牌独立进程内部线程（进程隔离; 协议允许, 引擎快照不可见）
 SPAWN_SITES = {
     "Core/Engine.py": "wired",
+    "Core/Extension/ExtensionThreads.py": "wired",
+    "Editor/Agent/AcpClient.py": "wired",
     "Editor/Services/LiveCommandServer.py": "wired",
     "Core/NodeGraph/validation/service.py": "wired",
-    "Functions/BCIAlgorithm/Jobs.py": "wired",
-    "Functions/VirtualDevice/ServiceClient.py": "wired",
-    "Functions/SerialParallelDevice/api.py": "delegated:Functions/SerialParallelDevice/io_thread.py",
 }
 
 _RESULTS = {"pass": 0, "fail": 0}
@@ -102,7 +102,20 @@ def main() -> int:
     check("R1: no unregistered thread spawn sites", not offenders, str(offenders))
     check("R2: wired spawn sites have ThreadRegistry",
           not wired_missing, str(wired_missing))
-    check("scan coverage (spawn-like files >= 6)", scanned >= 6, str(scanned))
+    check("scan coverage (spawn-like files >= 4)", scanned >= 4, str(scanned))
+
+    # ── R4: Functions/ 扩展层零裸 Thread( ──
+    ext_bare_threads: list[str] = []
+    fn_root = os.path.join(APP, "Functions")
+    for path in _iter_py(fn_root):
+        try:
+            text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        if "Thread(" in text:
+            ext_bare_threads.append(os.path.relpath(path, APP).replace("\\", "/"))
+    check("R4: Application/Functions has zero bare Thread( spawns",
+          not ext_bare_threads, str(ext_bare_threads))
 
     # ── R3: 纯逻辑层零 threading ──
     pure_files = [os.path.join(APP, "Core", "NodeGraph", "graph_constraints.py")]

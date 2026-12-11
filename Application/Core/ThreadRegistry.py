@@ -29,8 +29,9 @@ class ThreadRegistry:
 
     _lock = threading.Lock()
     _entries: dict[str, dict] = {}
+    _orphans: dict[str, dict] = {}
 
-    # ── 注册 / 心跳 / 注销 ──────────────────────────────────
+    # ── 注册 / 心跳 / 注销 / 孤儿标记 ───────────────────────
 
     @classmethod
     def register(cls, name: str, *, owner: str = "", expect_hz: float = 0.0,
@@ -38,6 +39,7 @@ class ThreadRegistry:
         """注册线程（同名覆盖; 建议在目标线程内部调用, 以记录线程对象供 alive 判定）。"""
         now = time.monotonic()
         with cls._lock:
+            cls._orphans.pop(name, None)
             cls._entries[name] = {
                 "name": name, "owner": owner, "expect_hz": float(expect_hz),
                 "note": note, "registered_at": now, "last_beat": now, "beats": 0,
@@ -64,15 +66,43 @@ class ThreadRegistry:
         """注销（线程退出前调用; 幂等）。"""
         with cls._lock:
             cls._entries.pop(name, None)
+            cls._orphans.pop(name, None)
+
+    @classmethod
+    def mark_orphan(cls, name: str, *, owner: str = "", reason: str = "",
+                    thread: threading.Thread | None = None) -> None:
+        """标记超期未退出的扩展线程为 orphan（不强杀、不挂死宿主，保留可观测记录）。"""
+        now = time.monotonic()
+        with cls._lock:
+            prev = cls._entries.pop(name, None)
+            t = thread or (prev.get("thread") if prev else None)
+            cls._orphans[name] = {
+                "name": name,
+                "owner": owner or (prev.get("owner", "") if prev else ""),
+                "reason": reason or "join_timeout",
+                "orphaned_at": now,
+                "thread": t,
+            }
+
+    @classmethod
+    def clear_orphans(cls, owner: str | None = None) -> None:
+        """清理孤儿记录（测试或重置用）。"""
+        with cls._lock:
+            if owner is None:
+                cls._orphans.clear()
+            else:
+                for k in [k for k, v in cls._orphans.items() if v.get("owner") == owner]:
+                    cls._orphans.pop(k, None)
 
     # ── 快照 ────────────────────────────────────────────────
 
     @classmethod
     def snapshot(cls) -> dict:
-        """诊断快照: {registered: [...], unregistered: [...], stale: [...], count}。"""
+        """诊断快照: {registered, unregistered, stale, orphans, count}。"""
         now = time.monotonic()
         with cls._lock:
             items = [(n, dict(e)) for n, e in cls._entries.items()]
+            orphan_items = [(n, dict(o)) for n, o in cls._orphans.items()]
 
         registered: list[dict] = []
         stale: list[str] = []
@@ -95,14 +125,29 @@ class ThreadRegistry:
                 "note": e["note"],
             })
 
-        known = {n for n, _ in items}
+        orphans: list[dict] = []
+        orphan_names: set[str] = set()
+        for name, o in sorted(orphan_items):
+            t = o.get("thread")
+            alive = bool(t.is_alive()) if isinstance(t, threading.Thread) else None
+            orphan_names.add(name)
+            orphans.append({
+                "name": name,
+                "owner": o["owner"],
+                "reason": o["reason"],
+                "age_ms": round((now - o["orphaned_at"]) * 1000.0, 1),
+                "alive": alive,
+            })
+
+        known = {n for n, _ in items} | orphan_names
         unregistered = sorted(
             t.name for t in threading.enumerate()
             if t.name not in known and t.name != "MainThread"
             and not t.name.startswith("Thread-")
         )
         return {"registered": registered, "unregistered": unregistered,
-                "stale": sorted(stale), "count": len(registered)}
+                "stale": sorted(stale), "orphans": orphans,
+                "count": len(registered)}
 
 
 __all__ = ["ThreadRegistry"]

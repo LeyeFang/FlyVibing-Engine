@@ -25,8 +25,8 @@ def rule(node_type: str):
     """装饰器：将函数注册为指定 node_type 的引脚可见性规则。
 
     使用方式:
-        @rule("SerialSend")
-        def _serial_send_pins(inst, nd, canvas): ...
+        @rule("VarSet")
+        def _varset_pins(inst, nd, canvas): ...
     """
     def decorator(fn: Callable) -> Callable:
         _PIN_RULES[node_type] = fn
@@ -37,11 +37,15 @@ def rule(node_type: str):
 def get_visible_pins(inst, nd, canvas=None) -> list:
     """返回当前节点实例应显示的引脚列表。
 
-    如果该节点类型没有注册规则，则返回全部引脚。
+    核心节点走本地 `@rule` 注册表；扩展节点回落至 `NodePackRegistry.visible_pins_for()`。
     """
     fn = _PIN_RULES.get(inst.node_type)
     if fn:
         return fn(inst, nd, canvas)
+    from Application.Core.NodeGraph.node_packs import NodePackRegistry
+    ext_pins = NodePackRegistry.visible_pins_for(inst, nd, canvas)
+    if ext_pins is not None:
+        return ext_pins
     return list(nd.pins)
 
 
@@ -127,16 +131,6 @@ def _v_random_set_seed(inst, nd, canvas=None) -> list:
     if source != "pin":
         return [p for p in nd.pins if p.name != "Seed"]
     return list(nd.pins)
-
-
-@rule("ParallelSend")
-def _v_parallel_send(inst, nd, canvas=None) -> list:
-    """Address 始终由 widget 展示；Manual 模式额外隐藏 Value。"""
-    mode = inst.props.get("mode", "manual")
-    hidden = {"Address"}
-    if mode == "manual":
-        hidden.add("Value")
-    return [p for p in nd.pins if p.name not in hidden]
 
 
 @rule("TextFileWrite")

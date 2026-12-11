@@ -363,6 +363,9 @@ def _draw_debug_page() -> None:
 # 内置页: Extensions —— 扩展管理（扫描 / 启停 / 诊断）
 # ═══════════════════════════════════════════════
 
+_EXT_RELOAD_FEEDBACK: dict[str, tuple[bool, str]] = {}
+
+
 def _extension_example_roots(ext_id: str) -> list[str]:
     """该扩展登记的 Example 根目录（无扩展体系/未登记 → 空）。"""
     try:
@@ -399,6 +402,14 @@ def _draw_extensions_page() -> None:
 
     bundled = sum(1 for r in rows if r.get("always_on"))
     with_ui = sum(1 for r in rows if r.get("has_ui"))
+    pie_running = False
+    try:
+        from Application.Editor.UI.controllers.SimulationController import (
+            SimulationController as _SimCtrl,
+        )
+        pie_running = bool(_SimCtrl.is_running() or _SimCtrl.is_paused())
+    except Exception:  # noqa: BLE001 — 无控制器环境
+        pie_running = False
     imgui.text_disabled(t("settings.ext.summary", total=len(rows),
                           bundled=bundled, panels=with_ui))
     imgui.same_line()
@@ -504,7 +515,231 @@ def _draw_extensions_page() -> None:
                     ExtensionManager.toggle_panels(ext_id)
                 except Exception as e:  # noqa: BLE001 — 单个失败不影响其余
                     print(f"[Extensions] toggle panel {ext_id} failed: {e!r}")
+
+        # ── 热重载（单窗口安全迭代；PIE 运行/暂停期间禁用）──
+        if row.get("loaded") or state == "broken":
+            imgui.begin_disabled(pie_running)
+            reload_clicked = imgui.small_button(
+                f"{t('settings.ext.reload')}##ext_reload_{ext_id}"
+            )
+            imgui.end_disabled()
+            if reload_clicked:
+                try:
+                    res = ExtensionManager.reload(ext_id)
+                    if res.get("reloaded"):
+                        _EXT_RELOAD_FEEDBACK[ext_id] = (
+                            True,
+                            t("settings.ext.reload_ok",
+                              version=res.get("version", ""),
+                              ms=res.get("elapsed_ms", 0)),
+                        )
+                    else:
+                        _EXT_RELOAD_FEEDBACK[ext_id] = (
+                            False,
+                            t("settings.ext.reload_err",
+                              error=res.get("error") or res.get("status") or "failed"),
+                        )
+                except Exception as e:  # noqa: BLE001
+                    _EXT_RELOAD_FEEDBACK[ext_id] = (
+                        False,
+                        t("settings.ext.reload_err", error=str(e)),
+                    )
+            if pie_running:
+                imgui.same_line()
+                imgui.text_disabled(t("settings.ext.reload_pie_blocked"))
+            elif ext_id in _EXT_RELOAD_FEEDBACK:
+                ok_fb, msg_fb = _EXT_RELOAD_FEEDBACK[ext_id]
+                imgui.same_line()
+                if ok_fb:
+                    imgui.text_disabled(msg_fb)
+                else:
+                    imgui.text_colored(imgui.ImVec4(0.85, 0.35, 0.30, 1.0), msg_fb)
         imgui.tree_pop()
+
+
+# ═══════════════════════════════════════════════════════════════
+# 内置页: Agent —— ACP 客户端桥接配置（预设 / 审批 / Editor MCP / Ping）
+# ═══════════════════════════════════════════════════════════════
+
+_AGENT_CMD_BUF: str = ""
+_AGENT_ARGS_BUF: str = ""
+_AGENT_BUF_SYNCED: bool = False
+
+
+def _agent_preset_label(preset_id: str) -> str:
+    if preset_id == "qodercli":
+        return t("settings.agent.preset.qodercli")
+    if preset_id == "codebuddy":
+        return t("settings.agent.preset.codebuddy")
+    if preset_id == "opencode":
+        return t("settings.agent.preset.opencode")
+    if preset_id == "claude":
+        return t("settings.agent.preset.claude")
+    return t("settings.agent.preset.custom")
+
+
+def _agent_approval_label(policy: str) -> str:
+    if policy == "auto_edits":
+        return t("settings.agent.approval.auto_edits")
+    if policy == "auto_all":
+        return t("settings.agent.approval.auto_all")
+    return t("settings.agent.approval.ask")
+
+
+def _agent_status_label(status: str) -> str:
+    if status == "connecting":
+        return t("agent.status.connecting")
+    if status == "ready":
+        return t("agent.status.ready")
+    if status == "busy":
+        return t("agent.status.busy")
+    if status == "error":
+        return t("agent.status.error")
+    return t("agent.status.disconnected")
+
+
+def _draw_agent_page() -> None:
+    """Agent 页 — ACP 外部 CLI 桥接配置与连通性测试（与主工作区 Agent 面板同源）。"""
+    global _AGENT_CMD_BUF, _AGENT_ARGS_BUF, _AGENT_BUF_SYNCED
+    from Application.Editor.Agent.AcpPresets import (
+        BUILTIN_PRESETS,
+        get_preset,
+        resolve_launch_spec,
+    )
+    from Application.Editor.Agent.AgentService import AgentService
+    from Application.Editor.UI.UIManager import UIManager
+
+    if not _AGENT_BUF_SYNCED:
+        _AGENT_CMD_BUF = str(EditorSettings.get("agent.acp.command", ""))
+        _AGENT_ARGS_BUF = str(EditorSettings.get("agent.acp.args", ""))
+        _AGENT_BUF_SYNCED = True
+
+    imgui.text_disabled(t("settings.agent.acp_title"))
+    imgui.text_disabled(t("settings.agent.acp_note"))
+    imgui.separator()
+
+    # ── Preset [自由度: L1 受控枚举] ──
+    preset_ids = [p.id for p in BUILTIN_PRESETS]
+    cur_preset = str(EditorSettings.get("agent.acp.preset", preset_ids[0]))
+    if cur_preset not in preset_ids:
+        cur_preset = preset_ids[0]
+    pidx = preset_ids.index(cur_preset)
+    preset_labels = [_agent_preset_label(pid) for pid in preset_ids]
+    changed, new_pidx = imgui.combo(
+        f"{t('settings.agent.preset')}##agent_preset", pidx, preset_labels
+    )
+    if changed:
+        cur_preset = preset_ids[new_pidx]
+        EditorSettings.set("agent.acp.preset", cur_preset)
+        AgentService.on_config_changed()
+
+    resolved, _argv, disp_cmd = resolve_launch_spec(cur_preset, _AGENT_CMD_BUF, _AGENT_ARGS_BUF)
+    if resolved:
+        detected_msg = t("settings.agent.detected", path=resolved)
+        imgui.text_colored(imgui.ImVec4(0.35, 0.80, 0.45, 1.0), detected_msg)
+    else:
+        missing_msg = t("settings.agent.not_found", cmd=disp_cmd or "-")
+        imgui.text_colored(imgui.ImVec4(0.85, 0.60, 0.25, 1.0), missing_msg)
+
+    # ── Command & Args override [自由度: L2 开放输入] ──
+    ch_cmd, new_cmd = imgui.input_text(
+        f"{t('settings.agent.command')}##agent_cmd", _AGENT_CMD_BUF
+    )
+    if ch_cmd:
+        _AGENT_CMD_BUF = new_cmd
+    if imgui.is_item_deactivated_after_edit():
+        EditorSettings.set("agent.acp.command", _AGENT_CMD_BUF)
+        AgentService.on_config_changed()
+
+    ch_args, new_args = imgui.input_text(
+        f"{t('settings.agent.args')}##agent_args", _AGENT_ARGS_BUF
+    )
+    if ch_args:
+        _AGENT_ARGS_BUF = new_args
+    if imgui.is_item_deactivated_after_edit():
+        EditorSettings.set("agent.acp.args", _AGENT_ARGS_BUF)
+        AgentService.on_config_changed()
+
+    preset_obj = get_preset(cur_preset)
+    imgui.text_disabled(
+        t("settings.agent.args_hint", args=" ".join(preset_obj.args) or "-")
+    )
+    if imgui.small_button(f"{t('settings.agent.apply')}##agent_apply"):
+        EditorSettings.set("agent.acp.command", _AGENT_CMD_BUF)
+        EditorSettings.set("agent.acp.args", _AGENT_ARGS_BUF)
+        AgentService.on_config_changed()
+
+    imgui.spacing()
+
+    # ── Tool approval policy [自由度: L1 受控枚举] ──
+    approval_ids = ["ask", "auto_edits", "auto_all"]
+    cur_approval = str(EditorSettings.get("agent.acp.approval", "ask"))
+    if cur_approval not in approval_ids:
+        cur_approval = "ask"
+    aidx = approval_ids.index(cur_approval)
+    approval_labels = [_agent_approval_label(aid) for aid in approval_ids]
+    changed, new_aidx = imgui.combo(
+        f"{t('settings.agent.approval')}##agent_approval", aidx, approval_labels
+    )
+    if changed:
+        EditorSettings.set("agent.acp.approval", approval_ids[new_aidx])
+
+    # ── Attach Editor MCP ──
+    attach_mcp = bool(EditorSettings.get("agent.acp.attach_mcp", True))
+    changed, new_attach = imgui.checkbox(
+        f"{t('settings.agent.attach_mcp')}##agent_attach_mcp", attach_mcp
+    )
+    if changed:
+        EditorSettings.set("agent.acp.attach_mcp", bool(new_attach))
+        AgentService.on_config_changed()
+    port = int(EditorSettings.get("server.port", 8977))
+    imgui.text_disabled(t("settings.agent.mcp_port_hint", port=port))
+
+    # ── First-turn Workspace Preamble ──
+    ws_prompt = bool(EditorSettings.get("agent.acp.workspace_prompt", True))
+    changed, new_ws_prompt = imgui.checkbox(
+        f"{t('settings.agent.workspace_prompt')}##agent_workspace_prompt", ws_prompt
+    )
+    if changed:
+        EditorSettings.set("agent.acp.workspace_prompt", bool(new_ws_prompt))
+    imgui.text_disabled(t("settings.agent.workspace_prompt_hint"))
+
+    imgui.separator()
+    snap = AgentService.snapshot()
+    ping_running = bool(snap.get("ping_running"))
+
+    imgui.begin_disabled(ping_running)
+    if imgui.button(f"{t('settings.agent.ping')}##agent_ping"):
+        EditorSettings.set("agent.acp.command", _AGENT_CMD_BUF)
+        EditorSettings.set("agent.acp.args", _AGENT_ARGS_BUF)
+        AgentService.ping_configured_async()
+    imgui.end_disabled()
+
+    imgui.same_line()
+    if imgui.button(f"{t('settings.agent.open_panel')}##agent_open_panel"):
+        panel = UIManager.find("Agent")
+        if panel is not None:
+            panel.visible = True
+
+    if ping_running:
+        imgui.text_disabled(t("settings.agent.ping_running"))
+    elif snap.get("last_ping"):
+        ping_res = snap["last_ping"]
+        if ping_res.get("ok"):
+            info = ping_res.get("agent_info") or {}
+            title = info.get("title") or info.get("name") or ping_res.get("preset", "")
+            ver = info.get("version") or "-"
+            proto = ping_res.get("protocol_version") or "-"
+            ms = ping_res.get("elapsed_ms") or 0
+            ok_line = t("settings.agent.ping_ok", title=title, version=ver, proto=proto, ms=ms)
+            imgui.text_colored(imgui.ImVec4(0.35, 0.80, 0.45, 1.0), ok_line)
+        else:
+            err_line = t("settings.agent.ping_err", error=ping_res.get("error") or "failed")
+            imgui.text_colored(imgui.ImVec4(0.85, 0.35, 0.30, 1.0), err_line)
+
+    sess_id = snap.get("session_id") or "-"
+    st_label = _agent_status_label(str(snap.get("status") or "disconnected"))
+    imgui.text_disabled(t("settings.agent.session_line", status=st_label, session=sess_id))
 
 
 # ── 内置页注册（import 即注册 — 与面板类同批加载; id 稳定不可改名） ──
@@ -515,5 +750,7 @@ SettingsPanel.register_page(SettingsPage(
 SettingsPanel.register_page(SettingsPage(
     id="extensions", title_key="settings.page.extensions",
     draw_fn=_draw_extensions_page, order=20))
+SettingsPanel.register_page(SettingsPage(
+    id="agent", title_key="settings.page.agent", draw_fn=_draw_agent_page, order=25))
 SettingsPanel.register_page(SettingsPage(
     id="debug", title_key="settings.page.debug", draw_fn=_draw_debug_page, order=30))

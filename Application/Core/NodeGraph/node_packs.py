@@ -57,6 +57,9 @@ class NodePackRegistry:
     _packs: dict[str, dict] = {}
     _type_owner: dict[str, str] = {}
     _fields: dict[str, list[dict]] = {}
+    _pin_visibility: dict[str, Any] = {}
+    _has_widget: set[str] = set()
+    _constraints: dict[str, dict[str, Any]] = {}
     _auto_discovered: bool = False
 
     # ── 注册 ────────────────────────────────────────────────────
@@ -129,6 +132,11 @@ class NodePackRegistry:
                 if not str(spec.get("key") or "").strip():
                     raise NodePackError(f"node type {type_name!r}: field requires 'key'")
                 fields.append(dict(spec))
+            pin_vis = node.get("pin_visibility")
+            if pin_vis is not None and not (isinstance(pin_vis, dict) or callable(pin_vis)):
+                raise NodePackError(
+                    f"node type {type_name!r}: pin_visibility must be a dict or callable"
+                )
             prepared.append((type_name, NodeTypeDef(
                 type_name, label, category, tuple(color), pins,
                 str(node.get("props_text") or ""), signature,
@@ -145,6 +153,11 @@ class NodePackRegistry:
                 register_evaluator(type_name, evaluator)
             if fields:
                 cls._fields[type_name] = fields
+            pin_vis = node.get("pin_visibility")
+            if pin_vis is not None:
+                cls._pin_visibility[type_name] = dict(pin_vis) if isinstance(pin_vis, dict) else pin_vis
+            if node.get("has_widget"):
+                cls._has_widget.add(type_name)
 
         cls._packs[pack_id] = {
             "id": pack_id,
@@ -156,6 +169,39 @@ class NodePackRegistry:
             # 游戏导出按需收集扩展目录时使用（不依赖 Editor）。
             "dir": str(pack.get("dir") or cls._packs.get(pack_id, {}).get("dir") or ""),
         }
+        raw_constraints = pack.get("constraints")
+        if isinstance(raw_constraints, dict):
+            cls._constraints[pack_id] = {
+                "owner": owner,
+                "pairs": [dict(x) for x in (raw_constraints.get("pairs") or ()) if isinstance(x, dict)],
+                "sources": [dict(x) for x in (raw_constraints.get("sources") or ()) if isinstance(x, dict)],
+                "references": [dict(x) for x in (raw_constraints.get("references") or ()) if isinstance(x, dict)],
+                "prop_checks": [dict(x) for x in (raw_constraints.get("prop_checks") or ()) if isinstance(x, dict)],
+                "roles": dict(raw_constraints.get("roles") or {}),
+            }
+        rules_md = str(pack.get("rules") or "").strip()
+        pack_docs = pack.get("docs")
+        if rules_md or pack_docs:
+            from Application.Core.Extension.ExtensionDocs import ExtensionDocsRegistry
+
+            if rules_md:
+                ExtensionDocsRegistry.register_pack_rules(
+                    owner, rules_md, name=str(pack.get("name") or pack_id),
+                )
+            if isinstance(pack_docs, list):
+                for item in pack_docs:
+                    if not isinstance(item, dict):
+                        continue
+                    t = str(item.get("topic") or "").strip()
+                    c = str(item.get("content") or "").strip()
+                    if t and c:
+                        ExtensionDocsRegistry.register_topic(
+                            owner, t, c,
+                            title=str(item.get("title") or t),
+                            summary=str(item.get("summary") or ""),
+                            kind=str(item.get("kind") or "guide"),
+                            source="pack",
+                        )
         return {"pack": pack_id, "owner": owner, "types": sorted(registered_types)}
 
     @classmethod
@@ -169,9 +215,48 @@ class NodePackRegistry:
                 unregister_node_type(type_name)
                 unregister_evaluator(type_name)
                 cls._fields.pop(type_name, None)
+                cls._pin_visibility.pop(type_name, None)
+                cls._has_widget.discard(type_name)
                 cls._type_owner.pop(type_name, None)
                 removed.append(type_name)
             cls._packs.pop(pack_id, None)
+            cls._constraints.pop(pack_id, None)
+        from Application.Core.Extension.ExtensionDocs import ExtensionDocsRegistry
+        ExtensionDocsRegistry.unregister_pack(owner)
+        return removed
+
+    @classmethod
+    def unregister_dir(cls, directory: str) -> list[str]:
+        """按扩展来源目录注销全部节点包（处理目录名与 ext_id 不同的情况）。"""
+        raw = str(directory or "").strip()
+        if not raw:
+            return []
+        target = os.path.normcase(os.path.abspath(raw))
+        removed: list[str] = []
+        owners: set[str] = set()
+        for pack_id, pack in list(cls._packs.items()):
+            pack_dir = str(pack.get("dir") or "").strip()
+            if not pack_dir:
+                continue
+            if os.path.normcase(os.path.abspath(pack_dir)) != target:
+                continue
+            owner = str(pack.get("owner") or "")
+            if owner:
+                owners.add(owner)
+            for type_name in sorted(pack.get("types") or ()):
+                unregister_node_type(type_name)
+                unregister_evaluator(type_name)
+                cls._fields.pop(type_name, None)
+                cls._pin_visibility.pop(type_name, None)
+                cls._has_widget.discard(type_name)
+                cls._type_owner.pop(type_name, None)
+                removed.append(type_name)
+            cls._packs.pop(pack_id, None)
+            cls._constraints.pop(pack_id, None)
+        if owners:
+            from Application.Core.Extension.ExtensionDocs import ExtensionDocsRegistry
+            for owner in owners:
+                ExtensionDocsRegistry.unregister_pack(owner)
         return removed
 
     # ── 查询（agent / UI 共用）──────────────────────────────────
@@ -319,6 +404,101 @@ class NodePackRegistry:
         return list(cls._fields.get(type_name) or [])
 
     @classmethod
+    def has_widget(cls, type_name: str) -> bool:
+        """扩展节点是否拥有卡片内控件（声明了 fields 或显式 has_widget=True）。"""
+        return type_name in cls._has_widget or bool(cls._fields.get(type_name))
+
+    @classmethod
+    def visible_pins_for(cls, inst, nd, canvas=None) -> list | None:
+        """评估扩展节点声明的 `pin_visibility` 规则；未声明返回 None。"""
+        spec = cls._pin_visibility.get(getattr(inst, "node_type", ""))
+        if spec is None:
+            return None
+        if callable(spec):
+            return list(spec(inst, nd, canvas))
+        props = getattr(inst, "props", None) or {}
+        hidden: set[str] = {str(p) for p in (spec.get("always_hide") or ())}
+        for cond in spec.get("hide_when") or ():
+            if not isinstance(cond, dict):
+                continue
+            prop_key = str(cond.get("prop") or "")
+            if not prop_key:
+                continue
+            val = props.get(prop_key, cond.get("default"))
+            matched = False
+            if "equals" in cond:
+                matched = val == cond["equals"]
+            elif "not_equals" in cond:
+                matched = val != cond["not_equals"]
+            elif "in" in cond:
+                matched = val in (cond.get("in") or ())
+            if matched:
+                hidden.update(str(p) for p in (cond.get("pins") or ()))
+        return [p for p in nd.pins if p.name not in hidden]
+
+    # ── 声明式图约束查询（graph_constraints 通用引擎数据源）───────
+
+    @classmethod
+    def constraint_pairs(cls, family: str | None = None) -> list[dict]:
+        """全部或指定 family 的 Init⇄Kill / Create⇄Kill 配对约束。"""
+        out: list[dict] = []
+        for entry in cls._constraints.values():
+            for rule in entry.get("pairs") or ():
+                if family is None or rule.get("family") == family:
+                    out.append(dict(rule))
+        return out
+
+    @classmethod
+    def constraint_sources(cls, namespace: str | None = None, *, group: str | None = None) -> list[dict]:
+        """全部或指定 namespace/group 的资源源声明（池/数据集/模型等）。"""
+        out: list[dict] = []
+        for entry in cls._constraints.values():
+            for rule in entry.get("sources") or ():
+                if namespace is not None and rule.get("namespace") != namespace:
+                    continue
+                if group is not None and rule.get("group") != group:
+                    continue
+                out.append(dict(rule))
+        return out
+
+    @classmethod
+    def constraint_references(cls, group: str | None = None) -> list[dict]:
+        """全部或指定 group 的引用约束。"""
+        out: list[dict] = []
+        for entry in cls._constraints.values():
+            for rule in entry.get("references") or ():
+                if group is None or rule.get("group") == group:
+                    out.append(dict(rule))
+        return out
+
+    @classmethod
+    def constraint_prop_checks(cls, group: str | None = None) -> list[dict]:
+        """全部或指定 group 的属性规则约束。"""
+        out: list[dict] = []
+        for entry in cls._constraints.values():
+            for rule in entry.get("prop_checks") or ():
+                if group is None or rule.get("group") == group:
+                    out.append(dict(rule))
+        return out
+
+    @classmethod
+    def constraint_roles(cls) -> dict[str, Any]:
+        """合并全部扩展 pack 声明的节点角色映射（dict 合并键，list 去重合并，标量取首个非空）。"""
+        merged: dict[str, Any] = {}
+        for entry in cls._constraints.values():
+            for k, v in (entry.get("roles") or {}).items():
+                if isinstance(v, dict):
+                    merged.setdefault(k, {}).update(v)
+                elif isinstance(v, (list, tuple)):
+                    cur = merged.setdefault(k, [])
+                    for item in v:
+                        if item not in cur:
+                            cur.append(item)
+                elif v and k not in merged:
+                    merged[k] = v
+        return merged
+
+    @classmethod
     def packs(cls) -> list[dict]:
         """已注册 pack 的摘要（owner/name/types；agent 发现与诊断用）。"""
         return [
@@ -404,9 +584,18 @@ class NodePackRegistry:
         return results
 
     @classmethod
-    def _load_pack_file(cls, path: Path) -> dict:
-        owner = path.parent.name.lower()
-        mod_name = f"mge_nodepack_{owner}_{abs(hash(str(path.resolve()))) % 100000}"
+    def _load_pack_file(
+        cls,
+        path: Path,
+        *,
+        force: bool = False,
+        owner_override: str | None = None,
+    ) -> dict:
+        owner = str(owner_override).strip() if owner_override else path.parent.name.lower()
+        mod_name = f"mge_nodepack_{path.parent.name.lower()}_{abs(hash(str(path.resolve()))) % 100000}"
+        if force and mod_name in sys.modules:
+            sys.modules.pop(mod_name, None)
+            importlib.invalidate_caches()
         if mod_name in sys.modules:
             module = sys.modules[mod_name]
         else:
@@ -418,16 +607,28 @@ class NodePackRegistry:
             pack_dir = str(path.parent)
             if pack_dir not in sys.path:
                 sys.path.insert(0, pack_dir)
-            spec.loader.exec_module(module)
+            try:
+                spec.loader.exec_module(module)
+            except Exception:
+                sys.modules.pop(mod_name, None)
+                raise
         factory = getattr(module, "register", None) or getattr(module, "get_pack", None)
         if factory is None:
             raise NodePackError("node_pack.py must define register() or get_pack()")
         pack = factory()
         if not isinstance(pack, dict):
             raise NodePackError("register()/get_pack() must return a dict")
-        pack.setdefault("owner", owner)
+        if owner_override:
+            pack["owner"] = str(owner_override).strip()
+        else:
+            pack.setdefault("owner", owner)
         pack.setdefault("dir", str(path.parent))
         return cls.register(pack)
+
+    @classmethod
+    def reload_pack_file(cls, path: Path, *, owner: str | None = None) -> dict:
+        """强制从磁盘重新加载 `node_pack.py` 并注册（热重载使用）。"""
+        return cls._load_pack_file(Path(path), force=True, owner_override=owner)
 
     @classmethod
     def load_all(cls) -> list[dict]:

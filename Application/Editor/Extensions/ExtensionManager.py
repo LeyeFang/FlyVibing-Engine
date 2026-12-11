@@ -30,12 +30,14 @@ from __future__ import annotations
 
 from Application.Core import AppIdentity
 
+import importlib
 import importlib.util
 import json
 import os
 import re
 import sys
 import threading
+import time
 import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -61,7 +63,7 @@ def _is_within(path: str, root: str) -> bool:
     try:
         target = os.path.abspath(path)
         base = os.path.abspath(root)
-        return os.path.commonpath([target, base]) == base
+        return os.path.normcase(os.path.commonpath([target, base])) == os.path.normcase(base)
     except (ValueError, OSError):
         return False
 
@@ -96,6 +98,9 @@ class ExtensionInfo:
     export: bool = True               # 是否随 Project Export 游戏层分发（manifest export:false 可关）
     python: dict = field(default_factory=dict)          # manifest 声明的解释器协议（原始规格）
     python_runtime: dict = field(default_factory=dict)  # 已装载时的解析结果（ctx.python.explain）
+    docs: dict = field(default_factory=dict)            # manifest 声明的文档元数据（summary/when_to_use/files/topics）
+    reload_policy: dict = field(default_factory=lambda: {"allow": True, "reason": ""})
+    node_widgets: str = ""
     #: manifest `python.runtime` 依赖契约（产物侧；导出强制，见 ExtensionRuntimeDeps）
     runtime_contract: dict = field(default_factory=dict)
     dir: str = ""
@@ -154,6 +159,8 @@ class ExtensionInfo:
             # 产物侧依赖契约（`python.runtime`）：导出时**强制**，缺失即导出失败。
             # 面板/节点开发者用它确认"成品里到底会不会有这些包"。
             "runtime": dict(self.runtime_contract) if self.runtime_contract else {},
+            "reloadable": bool((self.reload_policy or {}).get("allow", True)),
+            "reload_reason": str((self.reload_policy or {}).get("reason") or ""),
         }
 
 
@@ -226,6 +233,7 @@ class ExtensionManager:
     _node_facades: dict[str, _ExtensionNodeRegistrar] = {}
     _example_facades: dict[str, object] = {}
     _python_facades: dict[str, object] = {}     # ext id → ExtensionPython（子进程托管/诊断）
+    _doc_facades: dict[str, object] = {}        # ext id → ExtensionDocsFacade（加载时文档注入）
     # 最近一次 enable 就地恢复的节点（op 回执用）
     last_rehydrated_nodes: list = []
     # 最近一次 disable 后画布上变成“未注册类型”的节点数（面板 X=停用 的边界提示）
@@ -635,6 +643,24 @@ class ExtensionManager:
                 info.python = dict(raw_python)
             elif raw_python not in (None, ""):
                 raise ValueError("manifest python must be a string or an object")
+            raw_docs = data.get("docs")
+            if isinstance(raw_docs, dict):
+                info.docs = dict(raw_docs)
+            elif raw_docs not in (None, ""):
+                raise ValueError("manifest docs must be an object")
+            raw_reload = data.get("reload")
+            if raw_reload is None:
+                info.reload_policy = {"allow": True, "reason": ""}
+            elif isinstance(raw_reload, bool):
+                info.reload_policy = {"allow": raw_reload, "reason": ""}
+            elif isinstance(raw_reload, dict):
+                info.reload_policy = {
+                    "allow": bool(raw_reload.get("allow", True)),
+                    "reason": str(raw_reload.get("reason") or "").strip(),
+                }
+            else:
+                raise ValueError("manifest reload must be a boolean or an object")
+            info.node_widgets = str(data.get("node_widgets") or "").strip()
             # 产物侧依赖契约（`python.runtime`）—— 与导出器共用**同一个**解析实现，
             # 所以在编辑器里 `extension.list` 看到的问题就是导出时会挡下来的问题。
             try:
@@ -714,14 +740,35 @@ class ExtensionManager:
         return info.to_dict()
 
     @classmethod
-    def _rehydrate_canvas(cls) -> list:
+    def _active_canvas(cls):
+        """获取当前打开的节点图画布（Node Editor 面板优先，回退活跃场景）。"""
+        try:
+            from Application.Editor.UI.UIManager import UIManager
+            panel = UIManager.find("Node Editor")
+            canvas = getattr(panel, "_canvas", None) if panel is not None else None
+            if canvas is not None:
+                return canvas
+        except Exception:  # noqa: BLE001 — 无 UI 环境
+            pass
+        try:
+            from Application.Editor.EditorHost import EditorHost
+            scene = EditorHost.get_active_scene()
+            return getattr(scene, "node_graph", None) if scene is not None else None
+        except Exception:  # noqa: BLE001
+            return None
+
+    @classmethod
+    def _rehydrate_canvas(cls, *, bump_revision: bool = False) -> list:
         """让当前画布重新解析此前未注册的节点类型（返回恢复的节点 id）。"""
-        from Application.Editor.UI.UIManager import UIManager
-        panel = UIManager.find("Node Editor")
-        canvas = getattr(panel, "_canvas", None) if panel is not None else None
+        canvas = cls._active_canvas()
         if canvas is None or not hasattr(canvas, "rehydrate_unknown"):
             return []
         recovered = canvas.rehydrate_unknown()
+        if bump_revision:
+            if hasattr(canvas, "mark_changed"):
+                canvas.mark_changed()
+            elif hasattr(canvas, "_revision"):
+                canvas._revision = int(getattr(canvas, "_revision", 0)) + 1
         if recovered:
             cls.last_rehydrated_nodes = list(recovered)
             print(f"[Extensions] rehydrated {len(recovered)} previously-unknown "
@@ -780,6 +827,298 @@ class ExtensionManager:
     @classmethod
     def toggle(cls, ext_id: str, on: bool) -> dict:
         return cls.enable(ext_id) if on else cls.disable(ext_id)
+
+    # ── 单扩展热重载（Phase B §6.4 — 单窗口安全迭代）─────────────
+
+    @staticmethod
+    def _is_pie_running() -> bool:
+        """PIE 仿真是否处于运行或暂停状态（此时禁止热重载）。"""
+        try:
+            from Application.Editor.UI.controllers.SimulationController import (
+                SimulationController,
+            )
+            return bool(SimulationController.is_running() or SimulationController.is_paused())
+        except Exception:  # noqa: BLE001 — 无 UI/控制器环境按未运行处理
+            return False
+
+    @staticmethod
+    def _detect_native_modules(ext_dir: str) -> list[str]:
+        """扫描已装载的、位于扩展目录内的原生二进制模块（.pyd/.so/.dll）。"""
+        if not ext_dir:
+            return []
+        native: list[str] = []
+        for name, mod in list(sys.modules.items()):
+            if mod is None:
+                continue
+            mod_file = getattr(mod, "__file__", None)
+            if not isinstance(mod_file, str) or not mod_file:
+                continue
+            if _is_within(mod_file, ext_dir) and mod_file.lower().endswith((".pyd", ".so", ".dll")):
+                native.append(name)
+        return sorted(native)
+
+    @staticmethod
+    def _purge_extension_modules(ext_id: str, ext_dir: str) -> tuple[list[str], list[str]]:
+        """清理归属于某扩展的纯 Python sys.modules 条目（跳过原生二进制模块）。"""
+        entry_mod = f"mge_ext_{ext_id}"
+        purged: list[str] = []
+        native_kept: list[str] = []
+        for name, mod in list(sys.modules.items()):
+            if mod is None:
+                continue
+            hit = name == entry_mod
+            mod_file = getattr(mod, "__file__", None)
+            if not hit and ext_dir and isinstance(mod_file, str) and mod_file:
+                hit = _is_within(mod_file, ext_dir)
+            if not hit and ext_dir:
+                mod_path = getattr(mod, "__path__", None)
+                if mod_path:
+                    try:
+                        hit = any(isinstance(p, str) and _is_within(p, ext_dir) for p in mod_path)
+                    except TypeError:
+                        pass
+            if not hit:
+                continue
+            if isinstance(mod_file, str) and mod_file.lower().endswith((".pyd", ".so", ".dll")):
+                native_kept.append(name)
+                continue
+            popped = sys.modules.pop(name, None)
+            if "." in name and popped is not None:
+                parent_name, _, attr = name.rpartition(".")
+                parent = sys.modules.get(parent_name)
+                if parent is not None and getattr(parent, attr, None) is popped:
+                    try:
+                        delattr(parent, attr)
+                    except Exception:  # noqa: BLE001
+                        pass
+            purged.append(name)
+        # 移除 ext_dir 内过期 .pyc 缓存（防止同一秒内等长编辑命中 1s 粒度 mtime+size 缓存）
+        if ext_dir and os.path.isdir(ext_dir):
+            try:
+                from Application.Core.FileSystem.VendorDirs import is_vendor_dir
+            except Exception:  # noqa: BLE001
+                is_vendor_dir = lambda d: d in (".git", ".venv", "venv", "node_modules")
+            for cur, dirs, files in os.walk(ext_dir):
+                dirs[:] = [
+                    d for d in dirs
+                    if d == "__pycache__" or (not is_vendor_dir(d))
+                ]
+                if os.path.basename(cur) == "__pycache__":
+                    for fn in files:
+                        if fn.endswith(".pyc"):
+                            try:
+                                os.remove(os.path.join(cur, fn))
+                            except OSError:
+                                pass
+                    dirs[:] = []
+        importlib.invalidate_caches()
+        return sorted(purged), sorted(native_kept)
+
+    @staticmethod
+    def _snapshot_panel_visibility(ext_id: str) -> dict[str, bool]:
+        """捕获重载前该扩展各窗口的可见状态，避免重载时意外弹出或关闭。"""
+        snap: dict[str, bool] = {}
+        try:
+            from Application.Editor.Extensions.ExtensionUI import ExtensionPanel
+            from Application.Editor.UI.UIManager import UIManager
+            for panel in list(UIManager._panels):
+                if isinstance(panel, ExtensionPanel) and panel.ext_id == ext_id:
+                    snap[panel.name] = bool(panel.visible)
+        except Exception:  # noqa: BLE001 — 无 UI 环境
+            pass
+        return snap
+
+    @classmethod
+    def _restore_panel_visibility(cls, ext_id: str, snapshot: dict[str, bool]) -> None:
+        """按重载前快照恢复各窗口可见性；新增窗口回退到持久化意图或默认策略。"""
+        if not snapshot:
+            return
+        try:
+            from Application.Editor.Extensions.ExtensionUI import ExtensionPanel
+            from Application.Editor.UI.UIManager import UIManager
+            info = cls._infos.get(ext_id)
+            bundled = bool(info.bundled) if info is not None else False
+            for panel in list(UIManager._panels):
+                if not (isinstance(panel, ExtensionPanel) and panel.ext_id == ext_id):
+                    continue
+                if panel.name in snapshot:
+                    want = bool(snapshot[panel.name])
+                else:
+                    intent = cls.panel_intent(panel.name)
+                    want = (
+                        bool(intent)
+                        if intent is not None
+                        else (bool(panel.visible) or (bool(panel.show_on_enable) and not bundled))
+                    )
+                if bool(panel.visible) != want:
+                    panel.visible = want
+        except Exception:  # noqa: BLE001 — 无 UI 环境
+            pass
+
+    @classmethod
+    def reload(cls, ext_id: str, *, force: bool = False) -> dict:
+        """单扩展原子热重载（卸载清理 → 重读 manifest → 重新装载 → 恢复面板/画布）。
+
+        安全前置:
+          - PIE 运行/暂停中**始终**拒绝（`ValueError`），即使 `force=True` 也不例外；
+          - 已停用扩展拒绝（应先 enable）；
+          - manifest `"reload": {"allow": false}` 或检测到原生二进制模块时默认拒绝，
+            可传 `force=True` 跳过（并在回执 warnings 中提示）。
+        重载期任何异常均就地隔离为 `broken`（保留旧上下文安全，不崩溃编辑器）。
+        """
+        t0 = time.perf_counter()
+        warnings: list[str] = []
+        orphaned: list[str] = []
+        info = cls._require(ext_id)
+
+        if cls._is_pie_running():
+            raise ValueError(
+                f"cannot reload extension '{ext_id}' while PIE simulation is running — stop PIE first"
+            )
+        if not info.loaded and not info.enabled and not info.always_on and not info.error:
+            raise ValueError(
+                f"extension '{ext_id}' is disabled — enable it before reloading"
+            )
+        policy = info.reload_policy or {"allow": True, "reason": ""}
+        if not bool(policy.get("allow", True)) and not force:
+            reason = str(policy.get("reason") or "manifest reload.allow=false")
+            raise ValueError(
+                f"extension '{ext_id}' disallows hot reload ({reason}) — restart editor or pass force=true"
+            )
+        native_mods = cls._detect_native_modules(info.dir)
+        if native_mods:
+            if not force:
+                raise ValueError(
+                    f"extension '{ext_id}' has loaded native binary module(s) {native_mods[:3]} — "
+                    f"full editor restart required (or pass force=true)"
+                )
+            warnings.append(
+                f"native binary module(s) kept in memory across reload: {native_mods[:3]}"
+            )
+
+        was_enabled = bool(info.enabled)
+        was_always_on = bool(info.always_on)
+        manifest_path = Path(info.manifest_path)
+        ext_dir = info.dir
+        panel_snap = cls._snapshot_panel_visibility(ext_id)
+
+        try:
+            from Application.Core.Extension.ExtensionThreads import ExtensionThreadManager
+            active_proc = [
+                name for name, scope in ExtensionThreadManager.active_threads(ext_id)
+                if scope == "process"
+            ]
+            if active_proc:
+                warnings.append(
+                    f"process-scoped background thread(s) stay active across reload: {active_proc}"
+                )
+        except Exception:  # noqa: BLE001
+            pass
+
+        if info.loaded:
+            orphaned = cls._unload(info)
+        else:
+            cls._purge_docs(ext_id)
+            cls._purge_ops(ext_id)
+            cls._purge_nodes(ext_id)
+            cls._purge_examples(ext_id)
+            cls._purge_ui(ext_id)
+            cls._purge_python(ext_id)
+
+        try:
+            from Application.Core.NodeGraph.node_packs import NodePackRegistry
+            NodePackRegistry.unregister_owner(ext_id)
+            NodePackRegistry.unregister_dir(ext_dir)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+
+        try:
+            from Application.Editor.UI.panels.node_editor.widgets.core import (
+                unregister_extension_widgets,
+            )
+            unregister_extension_widgets(ext_id, include_discovered=True)
+        except Exception:  # noqa: BLE001 — 无 UI/无节点编辑器环境
+            pass
+
+        purged_mods, native_kept = cls._purge_extension_modules(ext_id, ext_dir)
+        for mod in native_kept:
+            msg = f"native binary module kept in memory: {mod}"
+            if msg not in warnings and not any("native binary module" in w for w in warnings):
+                warnings.append(msg)
+        if orphaned:
+            warnings.append(
+                f"orphaned thread(s) did not stop cleanly: {orphaned} — restart recommended"
+            )
+
+        new_info = cls._parse_manifest(manifest_path)
+        new_info.always_on = was_always_on
+        new_info.enabled = was_enabled or was_always_on
+        if new_info.id != ext_id:
+            new_info.id = ext_id
+            new_info.loaded = False
+            new_info.loadable = False
+            new_info.error = f"manifest id changed during reload (expected {ext_id!r})"
+        cls._infos[ext_id] = new_info
+
+        if new_info.loadable and not new_info.error:
+            pack_path = Path(ext_dir) / "node_pack.py"
+            if pack_path.is_file():
+                try:
+                    from Application.Core.NodeGraph.node_packs import NodePackRegistry
+                    NodePackRegistry.reload_pack_file(pack_path, owner=ext_id)
+                except Exception as exc:  # noqa: BLE001 — 坏 node_pack 隔离为 broken
+                    traceback.print_exc()
+                    new_info.error = f"node_pack: {type(exc).__name__}: {exc}"
+                    new_info.loaded = False
+
+            if not new_info.error:
+                cls._load(new_info)
+            if new_info.loaded and was_enabled and not new_info.always_on:
+                try:
+                    cls._instances[ext_id].on_enable()
+                except Exception as exc:  # noqa: BLE001
+                    traceback.print_exc()
+                    err = f"on_enable: {type(exc).__name__}: {exc}"
+                    cls._unload(new_info)
+                    new_info.error = err
+            if new_info.loaded and not new_info.error:
+                try:
+                    from Application.Editor.UI.panels.node_editor.widgets.core import (
+                        reload_extension_widgets,
+                    )
+                    widget_manifest = (
+                        {"node_widgets": new_info.node_widgets}
+                        if new_info.node_widgets
+                        else {}
+                    )
+                    reload_extension_widgets(ext_id, ext_dir, widget_manifest)
+                except Exception as exc:  # noqa: BLE001
+                    traceback.print_exc()
+                    warnings.append(f"node_widgets reload failed: {type(exc).__name__}: {exc}")
+                cls._restore_panel_visibility(ext_id, panel_snap)
+
+        recovered: list = []
+        if new_info.loaded and not new_info.error:
+            try:
+                recovered = cls._rehydrate_canvas(bump_revision=True)
+            except Exception:  # noqa: BLE001
+                traceback.print_exc()
+        cls._sync_ops(new_info)
+
+        return {
+            "id": ext_id,
+            "reloaded": bool(new_info.loaded and not new_info.error),
+            "status": new_info.status(),
+            "version": new_info.version,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            "purged_modules": len(purged_mods),
+            "rehydrated_nodes": list(recovered),
+            "panel_state": cls.panel_state(ext_id),
+            "ops": list(new_info.ops),
+            "orphaned_threads": list(orphaned),
+            "warnings": list(warnings),
+            "error": new_info.error,
+        }
 
     # ── 面板可见性（视图状态 — 与 enabled 分离，见文件头「状态分工」） ──
 
@@ -934,6 +1273,11 @@ class ExtensionManager:
         for info in list(cls._infos.values()):
             if info.loaded:
                 cls._unload(info)
+        try:
+            from Application.Core.Extension.ExtensionThreads import ExtensionThreadManager
+            ExtensionThreadManager.stop_all(timeout=2.0, include_process=True)
+        except Exception:  # noqa: BLE001 — 进程收尾失败不阻断退出
+            traceback.print_exc()
 
     # ── 装载 / 卸载内部（ctx.nodes 注入见 _load）────────────────
 
@@ -943,6 +1287,8 @@ class ExtensionManager:
             entry_file, _, attr = (info.entry or "extension.py:create_extension").partition(":")
             entry_path = os.path.join(info.dir, entry_file or "extension.py")
             mod_name = f"mge_ext_{info.id}"
+            sys.modules.pop(mod_name, None)
+            importlib.invalidate_caches()
             spec = importlib.util.spec_from_file_location(mod_name, entry_path)
             if spec is None or spec.loader is None:
                 raise ImportError(f"cannot load extension entry: {entry_path}")
@@ -974,9 +1320,33 @@ class ExtensionManager:
                 extension_id=info.id, name=info.name, version=info.version,
                 manifest={"id": info.id, "name": info.name, "version": info.version,
                           "maturity": info.maturity, "provider": info.provider,
-                          "capabilities": list(info.capabilities)},
+                          "description": info.description,
+                          "capabilities": list(info.capabilities),
+                          "docs": dict(info.docs)},
                 extension_dir=info.dir, data_dir=data_dir, engine_root=cls._engine_root())
             ctx.ops = _ExtensionOpRegistrar(info.id)
+            # ctx.docs: 加载时文档注入（manifest docs + AGENT.md 自动发现 + 运行期注册）
+            try:
+                from Application.Core.Extension.ExtensionDocs import (
+                    ExtensionDocsFacade, load_manifest_docs,
+                )
+                doc_facade = ExtensionDocsFacade(
+                    info.id, name=info.name, version=info.version,
+                    extension_dir=info.dir)
+                cls._doc_facades[info.id] = doc_facade
+                ctx.docs = doc_facade
+                load_manifest_docs(info.id, ctx.manifest, info.dir)
+            except Exception:  # noqa: BLE001 — 文档加载失败不拖垮扩展
+                traceback.print_exc()
+                ctx.docs = None
+            # ctx.threads: 登记制托管线程（总是注入 — 不设 capabilities 准入门槛）
+            try:
+                from Application.Core.Extension.ExtensionThreads import ExtensionThreadManager
+                ctx.threads = ExtensionThreadManager.for_extension(
+                    info.id, strict_budget=bool(info.bundled))
+            except Exception:  # noqa: BLE001
+                traceback.print_exc()
+                ctx.threads = None
             # ctx.python: 解释器协议（manifest `python` 声明 → 解析/自检/子进程托管）。
             # 总是注入（默认 = 引擎解释器），扩展不需要自己猜 sys.executable。
             try:
@@ -1029,13 +1399,16 @@ class ExtensionManager:
             info.error = f"load: {type(e).__name__}: {e}"
             info.loaded = False
             cls._instances.pop(info.id, None)
+            sys.modules.pop(f"mge_ext_{info.id}", None)
+            cls._purge_threads(info.id)
+            cls._purge_docs(info.id)
             cls._purge_ops(info.id)
             cls._purge_nodes(info.id)
             cls._purge_examples(info.id)
             cls._purge_ui(info.id)
 
     @classmethod
-    def _unload(cls, info: ExtensionInfo) -> None:
+    def _unload(cls, info: ExtensionInfo) -> list[str]:
         inst = cls._instances.pop(info.id, None)
         if inst is not None:
             try:
@@ -1046,6 +1419,8 @@ class ExtensionManager:
                 inst.on_unload()
             except Exception:  # noqa: BLE001
                 traceback.print_exc()
+        orphaned = cls._purge_threads(info.id)
+        cls._purge_docs(info.id)
         cls._purge_ops(info.id)
         cls._purge_nodes(info.id)
         cls._purge_examples(info.id)
@@ -1054,6 +1429,31 @@ class ExtensionManager:
         info.loaded = False
         info.python_runtime = {}
         print(f"[Extensions] unloaded: {info.id}")
+        return orphaned
+
+    @classmethod
+    def _purge_docs(cls, ext_id: str) -> None:
+        """卸载：移除该扩展的 manifest / 运行期注册文档（保留独立发现的 pack 规则）。"""
+        facade = cls._doc_facades.pop(ext_id, None)
+        try:
+            if facade is not None:
+                facade.unregister_all()
+            else:
+                from Application.Core.Extension.ExtensionDocs import ExtensionDocsRegistry
+                ExtensionDocsRegistry.unregister_extension(ext_id)
+        except Exception:  # noqa: BLE001 — 清理失败不阻断其余卸载
+            traceback.print_exc()
+
+    @classmethod
+    def _purge_threads(cls, ext_id: str) -> list[str]:
+        """卸载：协作取消并回收该扩展的 extension 作用域托管线程（超期标 orphan 不挂宿主）。"""
+        try:
+            from Application.Core.Extension.ExtensionThreads import ExtensionThreadManager
+            res = ExtensionThreadManager.stop_extension(ext_id, timeout=2.0, include_process=False)
+            return list((res or {}).get("orphans") or ())
+        except Exception:  # noqa: BLE001 — 回收失败不拖垮其余清理
+            traceback.print_exc()
+            return []
 
     @classmethod
     def _purge_python(cls, ext_id: str) -> None:

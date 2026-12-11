@@ -66,6 +66,11 @@ class EditorModule(EngineModule):
         except Exception:  # noqa: BLE001
             pass
         try:
+            from Application.Editor.Agent.AgentService import AgentService
+            AgentService.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
             from Application.Editor.Services.LiveCommandServer import LiveCommandServer
             LiveCommandServer.stop()
         except Exception:  # noqa: BLE001

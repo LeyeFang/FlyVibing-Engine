@@ -1,3 +1,5 @@
+> **已归档（2026-12-01）**：原位于 Doc/Dev/examples_plan.md，以下内容保留作历史参考。6 个内置示例与节点组体系已落地，日常编写规范见 CLI 主题 extdev/example_development。
+
 # Examples 构建计划（MI / 静息态 / 节点组）
 
 > 状态：2026-10-18 重启。本文是 Examples 构建 + 节点组构建的**进度板与执行顺序**，

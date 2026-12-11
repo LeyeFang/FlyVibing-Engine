@@ -1,8 +1,10 @@
+> **已归档（2026-12-01）**：原位于 Doc/Dev/test_map_todo.md，以下内容保留作历史参考。Phase 1–3 与 --affected/--changed 已落地，剩余 Phase 4/5 开放项已转入 Doc/Dev/product_todo.md。
+
 # 测试节点图与 UI 展开图 — 待办与上下文（2026-10-21）
 
 > 目标：把“测试覆盖认知”和“UI 控件归属”变成可查询、可校验、可增量维护的开发资产。
 > 本文是跨会话的**任务上下文**；实现进度以下方复选框和 `git status` 为准。
-> 当前仓库：`C:\WorkSpace\FLY\FlyVibing-Engine`（Python 3.14 free-threaded，`.venv-py314t`）。
+> 当前仓库：`<EngineRoot>`（Python 3.14 free-threaded，`.venv-py314t`）。
 > 关联协议：`Doc/Dev/test_protocol.md`、`Doc/Dev/ui_protocol.md`。
 
 ## 0. 已确认的设计决定
@@ -123,7 +125,7 @@ Phase 3 结果：`ui check` **23 controls OK**；`ui coverage` public op **63/63
 ## 3. 新会话恢复方式
 
 ```powershell
-Set-Location C:\WorkSpace\FLY\FlyVibing-Engine
+Set-Location <EngineRoot>
 $env:PYTHONIOENCODING='utf-8'
 .\.venv-py314t\Scripts\python.exe Utils\Dev\test_map.py check
 .\.venv-py314t\Scripts\python.exe Utils\Dev\test_map.py list --tier core

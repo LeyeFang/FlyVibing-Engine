@@ -1,3 +1,5 @@
+> **已归档（2026-12-01）**：原位于 Doc/Dev/tooling_friction_triage.md，以下内容保留作历史参考。2026-11-01/11-03 社区反馈已结案，遗留项 C6 已转入 Doc/Dev/product_todo.md。
+
 # 工具链摩擦治理（社区反馈 2026-11-01）
 
 来源：`Phase-Encoded-SSSEP-MI-FlyVibing-Extension/doc/tooling_friction.md`

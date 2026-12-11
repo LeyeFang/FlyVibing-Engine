@@ -16,6 +16,6 @@ engine-editor-cli doc show dev/node_editor_protocol#<节号|标题片段>      #
 engine-editor-cli doc search <关键词>                    # 跨主题检索
 ```
 
-章节：1 域地图 · 2 执行模型（写求值器前必须理解） · 3 新增节点完整清单（10 步，缺一不可） · 4 Dry-Run（MCP 空跑）契约 — CRITICAL · 5 图约束（graph_constraints.py 模式） · 6 测试模式 · 7 已知坑（实战教训，按代价排序）
+章节：1 域地图 · 2 画布存档契约（alias / description / node_groups） · 2.1 执行模型（写求值器前必须理解） · 3 新增节点完整清单（10 步，缺一不可） · 4 Dry-Run（MCP 空跑）契约 — CRITICAL · 5 图约束（graph_constraints.py 模式） · 6 测试模式 · 7 已知坑（实战教训，按代价排序）
 
 内容权威（唯一）：工具仓 `packages/editor-mcp/src/engine_editor_mcp/docs_content/dev/node_editor_protocol.md`。

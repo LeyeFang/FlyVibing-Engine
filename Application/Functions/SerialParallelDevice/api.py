@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import threading
 from queue import Empty
 
 from . import state
@@ -54,10 +53,15 @@ def start(owner: str = "editor") -> None:
     if state._running:
         return
     state._running = True
-    state._io_thread = threading.Thread(
-        target=io_loop, daemon=True, name="spd-io"
+    from Application.Core.Extension.ExtensionThreads import ExtensionThreadManager
+
+    state._io_thread = ExtensionThreadManager.for_extension("device").spawn_io(
+        "io",
+        io_loop,
+        expect_hz=0.0,
+        note="队列驱动; 空闲不推进心跳=正常",
+        scope="process",
     )
-    state._io_thread.start()
 
     # ★ 启动时复位所有已知并口地址到 0
     if state._pp is not None:
@@ -94,7 +98,8 @@ def stop(owner: str = "editor") -> None:
             break
 
     # 等待 I/O 线程退出（线程退出前会自动处理待复位）
-    if state._io_thread is not None and state._io_thread.is_alive():
+    if state._io_thread is not None:
+        state._io_thread.cancel()
         state._io_thread.join(timeout=2.0)
     state._io_thread = None
 

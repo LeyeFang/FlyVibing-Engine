@@ -16,6 +16,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field
 
 from Application.Core.NodeGraph.group_geometry import GROUP_IO_TYPES
+from Application.Core.NodeGraph.node_packs import NodePackRegistry
 from Application.Core.NodeGraph.node_types import _TYPES
 
 # Card geometry estimates.  Keep these in sync with the node-editor card renderer;
@@ -40,11 +41,9 @@ WIDGET_TYPES = frozenset({
     "VarGet", "VarSet", "Constant", "StringConst",
     "EntitySpawn", "EntityGet", "EntitySetRenderVisible", "EntityGroupSetVisible",
     "ComponentAdd", "SetComponent", "GetComponent", "ComponentRemove",
-    "ParallelSend", "SerialSend", "PathVar", "TextFileWrite", "SaveData",
+    "PathVar", "TextFileWrite", "SaveData",
     "IsKeyDown", "IsMouseButtonDown", "GetMousePosition",
     "TimeGetDate",
-    "InitSigGenDevice", "StartSigGenRecord", "StopSigGenRecord",
-    "KillSigGenDevice", "GetSigGenData",
     "ShowMedia", "SetText",
 })
 
@@ -66,7 +65,7 @@ def node_size(inst) -> tuple[float, float]:
     )
     width = max(NODE_WIDTH, 8.0 * max(len(title), longest_pin + 4) + 80.0)
     height = NODE_HEADER + pins * NODE_PER_PIN
-    if inst.node_type in WIDGET_TYPES:
+    if inst.node_type in WIDGET_TYPES or NodePackRegistry.has_widget(inst.node_type):
         height += WIDGET_EXTRA
     return width, height
 

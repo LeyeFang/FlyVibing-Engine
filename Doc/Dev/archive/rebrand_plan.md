@@ -1,11 +1,14 @@
+> **已归档（2026-12-01）**：原位于 Doc/Dev/rebrand_plan.md，以下内容保留作历史参考。主体品牌改名（FlyVibingEngine / FVE_*）已落地，剩余零星复测已纳入 CHANGELOG.md 与 Doc/Dev/product_todo.md。
+
 # 项目改名执行计划（Rebrand）
 
-> 状态：**执行中（2026-10-14 拍板：产品名 FlyVibingEngine，仓库 FlyVibing-Engine）**。
+> 状态：**主体已落地（2026-10-14 拍板：产品名 FlyVibingEngine，仓库 FlyVibing-Engine）**。
 > 旧名 `MyGameEngine-Python`（内部代号 MGE）保留双读 ≥1 版本。
 > 已完成：pyproject 名 / 安装器（AppName、目录、Start Menu、文件关联、输出名）/ README 标题与仓库链接 /
-> 环境脚本文案 / 窗口标题与横幅 / **数据目录迁 FlyVibingEngine + 首用复制迁移** / **env 双读 `FVE_*` 优先回退 `MGE_*`**
-> （`Application/Core/AppIdentity.py`：`env_get()` / `data_dir()` / `migrate_legacy_data_dir()`）。
-> 未做：旧名仓库 URL 全量替换（文档内旧链接）、设备类 env 双读、改名后实机 e2e。
+> 环境脚本文案 / 窗口标题与横幅 / **数据目录迁 `%APPDATA%/FlyVibingEngine` + 首用复制迁移** / **env 双读 `FVE_*` 优先回退 `MGE_*`**
+> （`Application/Core/AppIdentity.py`：`env_get()` / `data_dir()` / `migrate_legacy_data_dir()`）/
+> **2026-11-30 Batch 1 清理活跃文档、`EditorMcp` 包元数据及 `skills` 中的 `MyGameEngine` 残留**。
+> 未做：设备类 env 双读、改名后安装版实机 e2e。
 > **核心原则：改「分发与标识面」，保留「技术面」** —— 波及面最小化，一次做完，
 > 借助"未发布 = 唯一零成本窗口"完成。
 

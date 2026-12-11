@@ -1,3 +1,5 @@
+> **已归档（2026-12-01）**：原位于 Doc/Dev/ui_refactor_plan.md，以下内容保留作历史参考。widgets.py 与 panel.py 均已拆分，ScenePanel.py 后续可选拆分已记入 Doc/Dev/product_todo.md。
+
 # UI 大文件拆分计划（执行前必读）
 
 > 状态：**部分执行** — `widgets.py` 已拆包（2026-10-05，见 §3.1 执行结果）；`panel.py` / `ScenePanel.py` 待执行。

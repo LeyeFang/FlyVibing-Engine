@@ -53,6 +53,49 @@ class GameRuntime(Engine):
     _host_bridge: 'RuntimeHostBridge | None' = None
     # 逻辑线程限帧 (章 T M2): 实测无限制时 ~63kHz busy-spin — 240 保低延迟且不烧核
     logic_target_fps: float = 240.0
+    # 是否已为本次运行获取设备 I/O 租约（按场景节点图按需启动; stop 时按需释放）
+    _io_lease_acquired: bool = False
+
+    @classmethod
+    def _collect_active_scenes(cls) -> list:
+        """收集当前运行时即将执行的场景与节点图（用于按需启动设备 I/O 判断）。"""
+        items: list = []
+        layer_stack = cls._state().get("layer_stack")
+        if layer_stack is not None:
+            for layer in list(layer_stack):
+                canvas = getattr(layer, "_canvas", None)
+                if canvas is not None:
+                    items.append(canvas)
+                scn = getattr(layer, "_scene", None)
+                if scn is not None:
+                    items.append(scn)
+        if cls.scene is not None:
+            reg = getattr(cls.scene, "scene", None)
+            if isinstance(reg, dict) and reg:
+                items.extend(reg.values())
+            elif reg is not None:
+                items.append(reg)
+        return items
+
+    @staticmethod
+    def _scene_device_io_needs(scenes) -> tuple[bool, bool]:
+        """判断场景/节点图是否需要设备 I/O 及并口复位。"""
+        from Application.Core.Extension.OptionalExtensions import scene_device_io_needs
+
+        return scene_device_io_needs(scenes)
+
+    @classmethod
+    def _start_device_io_if_needed(cls) -> bool | str:
+        """按当前场景节点图按需启动设备 I/O 线程（仅用到设备节点时拉起）。"""
+        from Application.Core.Extension.OptionalExtensions import start_io
+
+        needs_io, needs_parallel = cls._scene_device_io_needs(cls._collect_active_scenes())
+        cls._io_lease_acquired = False
+        if not needs_io:
+            return False
+        result = start_io("runtime", reset_parallel=needs_parallel)
+        cls._io_lease_acquired = (result is True)
+        return result
 
     @classmethod
     def set_host_bridge(cls, bridge: 'RuntimeHostBridge') -> None:
@@ -124,15 +167,11 @@ class GameRuntime(Engine):
             if bridge is not None and bridge.frame_sync is not None:
                 cls._frame_sync = bridge.frame_sync  # 共享同一个 FrameSync
                 cls._is_frame_sync_master = False
-            # ── 启动设备 I/O 线程 ──
+            # ── 按需启动设备 I/O 线程 ──
             #    owner="runtime": PIE 持有租约 → 编辑器面板交权（关闭面板不会停线程）
-            #    ★ 通过 OptionalExtensions 接缝（O9 2026-11-14）: 成品可能根本没有
-            #      这个扩展目录（场景不用其节点 → 导出器不带），硬 import 会让
-            #      **纯核心场景的成品连窗口都起不来**。缺席 = 静默跳过；
-            #      存在但起不来 = 硬错误（继续跑 = 静默丢刺激）。
-            from Application.Core.Extension.OptionalExtensions import start_io
-
-            start_io("runtime")
+            #    ★ 仅当场景节点图实际使用 SerialParallelDevice 节点时拉起，且仅用并口节点时
+            #      复位 LPT1/2/3（P0-F）；仍经 OptionalExtensions 接缝（O9）隔离可选扩展。
+            cls._start_device_io_if_needed()
             # ── 清理上次运行可能残留的 EEG 会话（异常退出保护）──
             from Application.Core.Extension.OptionalExtensions import call as _opt_call
 
@@ -165,10 +204,8 @@ class GameRuntime(Engine):
     ) -> None:
         """阻塞启动 (导出模式)。"""
         cls.init(window_type=window_type, renderer_type=renderer_type)
-        # 设备 I/O 层是**可选扩展**（O9）: 产物里可能没有 → 缺席不是错误
-        from Application.Core.Extension.OptionalExtensions import start_io
-
-        start_io("runtime")
+        # 设备 I/O 层按场景节点图按需拉起（P0-F）且为可选扩展（O9）
+        cls._start_device_io_if_needed()
         EngineLifecycleEvent.Pack(stage="start", message="Started in export mode", engine=cls)
         super().run()
 
@@ -179,11 +216,13 @@ class GameRuntime(Engine):
     @classmethod
     def stop(cls) -> None:
         """请求停止 Runtime 并清理状态，允许再次 start()。"""
-        # ── 释放设备 I/O 租约 ──
+        # ── 释放设备 I/O 租约（仅在本次运行确实获取过租约时释放）──
         #    仅释放 runtime 租约: 编辑器面板若仍持有租约（调试中），线程继续运行
-        from Application.Core.Extension.OptionalExtensions import stop_io
+        if cls._io_lease_acquired:
+            from Application.Core.Extension.OptionalExtensions import stop_io
 
-        stop_io("runtime")
+            stop_io("runtime")
+            cls._io_lease_acquired = False
         # ── 清理 Runtime 实体（保留宿主保护实体）──
         if cls.scene is not None:
             # ★ 保护实体由宿主注入（编辑器摄像机等）; 独立运行默认空集 → 全部清理

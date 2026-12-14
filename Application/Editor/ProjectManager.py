@@ -623,15 +623,20 @@ class ProjectManager:
             export_excluded = (cls._export_excluded_paths(engine_root, required_ext_dirs)
                                | cls._local_state_paths(engine_root))
             ext_details = dict(ext_details)
-            ext_details["required_dirs"] = [
-                os.path.relpath(p, engine_root).replace("\\", "/")
-                for p in sorted(required_ext_dirs)
-            ]
+            ext_details["required_dirs"] = sorted(
+                "Application/Functions/" + cls._export_ext_target_rel(p, engine_root).replace("\\", "/")
+                for p in required_ext_dirs
+            )
             app_files, app_bytes = cls._copy_tree_for_export(
                 os.path.join(engine_root, "Application"),
                 os.path.join(out_dir, "Application"), warnings,
                 exclude_paths=export_excluded, errors=copy_errors,
             )
+            ext_files, ext_bytes = cls._copy_external_extensions(
+                out_dir, engine_root, required_ext_dirs, warnings, errors=copy_errors,
+            )
+            app_files += ext_files
+            app_bytes += ext_bytes
             # 5b-1. 扩展目录瘦身: 文档/测试/示例/wheels 与成品无关（2026-11-14）
             pruned = cls._prune_extension_dirs(out_dir, engine_root, required_ext_dirs)
             if pruned:
@@ -710,10 +715,23 @@ class ProjectManager:
             #     engine: 包装进 runtime/Lib/site-packages（节点进程内 import）
             #     bundle: 整个环境拷进 extensions/<id>/env（只给子进程）
             #     见 Application/Core/Extension/ExtensionRuntimeDeps.py
+            ext_src_dirs: dict[str, str] = {}
+            for _ext_dir in sorted(required_ext_dirs):
+                _ext_id = os.path.basename(_ext_dir)
+                _mf = os.path.join(_ext_dir, "extension.json")
+                try:
+                    with open(_mf, "r", encoding="utf-8") as _fh:
+                        _mdata = json.load(_fh)
+                    if isinstance(_mdata, dict) and _mdata.get("id"):
+                        _ext_id = str(_mdata["id"])
+                except (OSError, ValueError):
+                    pass
+                ext_src_dirs[_ext_id] = _ext_dir
             python_info = cls._distribute_extension_python(
                 out_dir, engine_root, ext_details.get("python") or {},
                 runtime_included=bool(runtime_info["included"]),
                 warnings=warnings,
+                ext_dirs=ext_src_dirs,
             )
             for ext_id, item in python_info.get("extensions", {}).items():
                 for failure in item.get("failed") or ():
@@ -1000,6 +1018,69 @@ class ProjectManager:
         hits.sort(key=lambda h: (h["scene"], h["type"], h["node"], h["prop"]))
         return hits
 
+    @staticmethod
+    def _user_extensions_root() -> str:
+        """返回用户扩展根目录（`FVE_EXTENSIONS_DIR` / `MGE_EXTENSIONS_DIR` 或 `%APPDATA%/FlyVibingEngine/extensions`）。"""
+        from Application.Core import AppIdentity
+        raw = AppIdentity.env_get("EXTENSIONS_DIR") or os.path.join(
+            AppIdentity.appdata_root(), AppIdentity.APP_NAME, "extensions"
+        )
+        return os.path.abspath(os.path.expandvars(os.path.expanduser(raw)))
+
+    @staticmethod
+    def _is_under_dir(path: str, root: str) -> bool:
+        """判断 `path` 是否严格位于 `root` 目录树下（跨盘符安全、Windows 大小写无关）。"""
+        if not path or not root:
+            return False
+        try:
+            abs_path = os.path.normcase(os.path.abspath(path))
+            abs_root = os.path.normcase(os.path.abspath(root))
+            return os.path.commonpath([abs_path, abs_root]) == abs_root and abs_path != abs_root
+        except ValueError:
+            return False
+
+    @classmethod
+    def _export_ext_target_rel(cls, ext_dir: str, engine_root: str) -> str:
+        """返回扩展在导出产物 `Application/Functions/` 下的目标相对路径。
+
+        - 内置/本地扩展（位于 `<engine_root>/Application/Functions/` 内）：保持原相对路径；
+        - 用户目录扩展（位于 `Application/Functions/` 外）：按目录名落到 `<ExtDirName>`。
+        """
+        abs_dir = os.path.abspath(ext_dir)
+        funcs = os.path.abspath(os.path.join(engine_root, "Application", "Functions"))
+        if cls._is_under_dir(abs_dir, funcs):
+            return os.path.relpath(abs_dir, funcs)
+        return os.path.basename(abs_dir)
+
+    @classmethod
+    def _copy_external_extensions(
+        cls,
+        out_dir: str,
+        engine_root: str,
+        required_dirs,
+        warnings: list[str],
+        errors: list[str] | None = None,
+    ) -> tuple[int, int]:
+        """把位于 `Application/Functions` 之外的已选扩展（如用户扩展目录）复制到产物。
+
+        复用 `_copy_tree_for_export`，自动跳过 `.venv*` / `.git` / `__pycache__` / `*.pyc`。
+        """
+        funcs = os.path.abspath(os.path.join(engine_root, "Application", "Functions"))
+        total_files = 0
+        total_bytes = 0
+        for directory in sorted(required_dirs or ()):
+            abs_dir = os.path.abspath(directory)
+            if cls._is_under_dir(abs_dir, funcs):
+                continue
+            rel = cls._export_ext_target_rel(abs_dir, engine_root)
+            dst = os.path.join(out_dir, "Application", "Functions", rel)
+            ef, eb = cls._copy_tree_for_export(
+                abs_dir, dst, warnings, errors=errors,
+            )
+            total_files += ef
+            total_bytes += eb
+        return total_files, total_bytes
+
     @classmethod
     def _resolve_export_extensions(
         cls, engine_root: str, scene_types: set[str]
@@ -1020,6 +1101,8 @@ class ProjectManager:
         常见误读：`export:false` 曾同时表达"别再分发"和"别进任何产物"，结果
         数据采集类扩展连自己机器上的成品都用不了。**污染只发生在分发，不发生在部署。**
 
+        支持内置/本地扩展（`Application/Functions/`）与用户目录扩展
+        （`%APPDATA%/FlyVibingEngine/extensions` / `FVE_EXTENSIONS_DIR` / `MGE_EXTENSIONS_DIR`）。
         安装包不复用本规则（走 `official_extensions.json` mainline allowlist）。
         """
         from Application.Core.NodeGraph.node_packs import NodePackRegistry
@@ -1028,23 +1111,28 @@ class ProjectManager:
         required, unresolved = NodePackRegistry.extension_dirs_for_types(
             scene_types, engine_root=engine_root)
         funcs = os.path.abspath(os.path.join(engine_root, "Application", "Functions"))
+        user_root = cls._user_extensions_root()
         official_ids = cls._official_extension_ids(engine_root)
         kept: set[str] = set()
         non_mainline: list[str] = []
         local_only: list[str] = []
+        user_extensions: list[str] = []
         deploy_modes: dict[str, str] = {}
         python_contracts: dict = {}
         python_problems: list[str] = []
-        for directory in sorted(required):
+        target_map: dict[str, tuple[str, str]] = {}
+        ordered_required = sorted(
+            required,
+            key=lambda d: (0 if cls._is_under_dir(d, funcs) else 1, os.path.abspath(d)),
+        )
+        for directory in ordered_required:
             abs_dir = os.path.abspath(directory)
-            try:
-                under_funcs = os.path.commonpath([abs_dir, funcs]) == funcs
-            except ValueError:
-                under_funcs = False
-            if not under_funcs:
+            under_funcs = cls._is_under_dir(abs_dir, funcs)
+            under_user = (not under_funcs) and cls._is_under_dir(abs_dir, user_root)
+            if not under_funcs and not under_user:
                 warnings.append(
-                    f"extension node pack outside Application/Functions cannot be "
-                    f"bundled into the game: {abs_dir}"
+                    f"extension node pack outside Application/Functions and user extensions dir "
+                    f"cannot be bundled into the game: {abs_dir}"
                 )
                 continue
             manifest = os.path.join(abs_dir, "extension.json")
@@ -1076,6 +1164,21 @@ class ProjectManager:
                 warnings.append(
                     f"extension manifest unreadable, directory kept for game export: {manifest}"
                 )
+            # ── 导出目录名碰撞检查 ──────────────────────────────────────────
+            # 内置扩展与用户目录扩展最终都落到 `<out>/Application/Functions/<target_rel>`；
+            # 若两个已选扩展映射到同一目标目录，静默覆盖会混合文件，必须直接报错。
+            target_rel = cls._export_ext_target_rel(abs_dir, engine_root)
+            target_key = os.path.normcase(target_rel)
+            if target_key in target_map:
+                prev_id, prev_dir = target_map[target_key]
+                raise RuntimeError(
+                    f"extension export folder collision at "
+                    f"'Application/Functions/{target_rel.replace(os.sep, '/')}': "
+                    f"'{prev_id}' ({prev_dir}) vs '{manifest_id}' ({abs_dir})"
+                )
+            target_map[target_key] = (manifest_id, abs_dir)
+            if under_user:
+                user_extensions.append(manifest_id)
             if official_ids and manifest_id not in official_ids:
                 non_mainline.append(manifest_id)
                 warnings.append(
@@ -1108,6 +1211,7 @@ class ProjectManager:
             "required_dirs": sorted(kept),
             "non_mainline": sorted(non_mainline),
             "local_only": sorted(local_only),
+            "user_extensions": sorted(user_extensions),
             # 有任何 local_only 扩展 → 整个产物不可再分发（保守口径）
             "redistributable": not local_only,
             "deploy": dict(sorted(deploy_modes.items())),
@@ -1134,10 +1238,9 @@ class ProjectManager:
         """
         import shutil as _shutil
 
-        funcs = os.path.abspath(os.path.join(engine_root, "Application", "Functions"))
         pruned: list[str] = []
         for directory in sorted(required_dirs or ()):
-            rel = os.path.relpath(os.path.abspath(directory), funcs)
+            rel = cls._export_ext_target_rel(directory, engine_root)
             target = os.path.join(out_dir, "Application", "Functions", rel)
             if not os.path.isdir(target):
                 continue
@@ -1155,7 +1258,8 @@ class ProjectManager:
     @classmethod
     def _distribute_extension_python(cls, out_dir: str, engine_root: str,
                                      contracts: dict, *, runtime_included: bool,
-                                     warnings: list[str]) -> dict:
+                                     warnings: list[str],
+                                     ext_dirs: dict[str, str] | None = None) -> dict:
         """按 `python.runtime` 契约把依赖装进产物；总是写出两份元数据。
 
         * `extensions/python_contracts.json` — 成品启动时据此 probe（缺包要大声报）
@@ -1198,6 +1302,11 @@ class ProjectManager:
                     os.path.join(engine_root, "Application", "Functions", ext_id, "wheels"),
                     os.path.join(engine_root, "Resource", "wheels"),
                 ]
+                ext_src = (ext_dirs or {}).get(ext_id)
+                if ext_src:
+                    ext_wheels = os.path.join(ext_src, "wheels")
+                    if os.path.normcase(os.path.abspath(ext_wheels)) != os.path.normcase(os.path.abspath(wheel_dirs[0])):
+                        wheel_dirs.insert(0, ext_wheels)
                 result = _Dist.install_contract(
                     contract, runtime_python=runtime_python,
                     site_packages=site_packages, wheel_dirs=wheel_dirs,

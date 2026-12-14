@@ -61,6 +61,10 @@ INTEGRATIONS = {
 
 _FUNCS_PARENT = "Application.Functions"
 
+#: 环境变量逃生阀（设为 0 / off / false 时跳过启动 spd-io，返回 "disabled"）
+_IO_DISABLE_ENV_VARS = ("FVE_DEVICE_IO", "MGE_DEVICE_IO")
+_IO_DISABLE_VALUES = frozenset({"0", "off", "false"})
+
 #: 本文件位于 `<Application>/Core/Extension/OptionalExtensions.py` → 三级向上 = `<Application>`
 #: （不依赖 `Application.__file__`：命名空间包下它是 None）
 _APP_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -143,14 +147,182 @@ def call(name: str, func: str, *args, required: bool = False, **kwargs):
         return False, f"{type(exc).__name__}: {exc}"
 
 
-def start_io(owner: str = "runtime") -> bool:
-    """启动设备 I/O 层（串口/并口发送线程）。返回是否真的启动了。
+def _io_disabled_by_env() -> bool:
+    """检查是否通过环境变量显式禁用设备 I/O 启动。"""
+    for env_name in _IO_DISABLE_ENV_VARS:
+        raw = os.environ.get(env_name)
+        if raw is not None and raw.strip() != "":
+            return raw.strip().lower() in _IO_DISABLE_VALUES
+    return False
 
-    产物不含该扩展 → 返回 False 并打一行 info（正常：纯核心 / 纯采集场景）。
+
+_GRAPH_CONTAINER_KEYS = (
+    "node_graph", "node_graph_data", "graph", "canvas",
+    "nodes", "node_groups", "groups", "macros", "subgraphs", "subgraph", "scenes",
+)
+_NODE_DICT_SKIP_KEYS = frozenset({"props", "pin_ids", "pos", "links", "alias", "description"})
+
+
+def _collect_node_types(obj, out: set[str], seen: set[int]) -> None:
+    """递归提取场景/画布/字典（含嵌套宏组）中的所有节点类型名。"""
+    if obj is None or isinstance(obj, (str, bytes, int, float, bool)):
+        return
+    oid = id(obj)
+    if oid in seen:
+        return
+    seen.add(oid)
+
+    if isinstance(obj, dict):
+        is_node_dict = False
+        for key in ("node_type", "type"):
+            val = obj.get(key)
+            if isinstance(val, str) and val.strip():
+                out.add(val.strip())
+                is_node_dict = True
+        if not is_node_dict and ("pin_ids" in obj or "props" in obj):
+            is_node_dict = True
+
+        # 已知图/场景/宏组容器键优先递归
+        for key in _GRAPH_CONTAINER_KEYS:
+            if key in obj:
+                _collect_node_types(obj[key], out, seen)
+
+        # 处理 {node_id: node_dict} / {group_id: group_dict} / {scene_name: Scene} 等映射
+        if not is_node_dict:
+            for key, val in obj.items():
+                if key in _GRAPH_CONTAINER_KEYS or key in _NODE_DICT_SKIP_KEYS:
+                    continue
+                _collect_node_types(val, out, seen)
+        return
+
+    if isinstance(obj, (list, tuple, set, frozenset)):
+        for item in obj:
+            _collect_node_types(item, out, seen)
+        return
+
+    # 对象形式（Scene / NodeCanvas / NodeInstance / SceneManager 等）
+    ntype = getattr(obj, "node_type", None)
+    if isinstance(ntype, str) and ntype.strip():
+        out.add(ntype.strip())
+
+    for attr in ("node_graph", "node_graph_data", "node_groups"):
+        sub = getattr(obj, attr, None)
+        if sub is not None:
+            _collect_node_types(sub, out, seen)
+
+    nodes_attr = getattr(obj, "nodes", None)
+    if isinstance(nodes_attr, dict):
+        for inst in nodes_attr.values():
+            _collect_node_types(inst, out, seen)
+    elif nodes_attr is not None:
+        _collect_node_types(nodes_attr, out, seen)
+
+    unknown_attr = getattr(obj, "unknown_node_types", None)
+    if isinstance(unknown_attr, dict):
+        for unk_type in unknown_attr:
+            if isinstance(unk_type, str) and unk_type.strip():
+                out.add(unk_type.strip())
+
+    scene_attr = getattr(obj, "scene", None)
+    if isinstance(scene_attr, dict):
+        for scn in scene_attr.values():
+            _collect_node_types(scn, out, seen)
+    elif scene_attr is not None:
+        _collect_node_types(scene_attr, out, seen)
+
+
+def _spd_registered_node_types() -> set[str]:
+    """从 NodePackRegistry 收集归属 SerialParallelDevice 的节点类型名（不触发导入扩展）。"""
+    types: set[str] = set()
+    try:
+        from Application.Core.NodeGraph.node_packs import NodePackRegistry
+    except Exception:  # noqa: BLE001
+        return types
+
+    packs = getattr(NodePackRegistry, "_packs", None) or {}
+    for pack in packs.values():
+        if not isinstance(pack, dict):
+            continue
+        owner = str(pack.get("owner") or "").strip().lower()
+        pack_id = str(pack.get("id") or "").strip().lower()
+        pack_dir = str(pack.get("dir") or "").strip()
+        dir_name = os.path.basename(os.path.normpath(pack_dir)) if pack_dir else ""
+        if owner == "device" or pack_id == "device" or dir_name == "SerialParallelDevice":
+            for t in (pack.get("types") or ()):
+                if isinstance(t, str) and t.strip():
+                    types.add(t.strip())
+
+    type_owner = getattr(NodePackRegistry, "_type_owner", None) or {}
+    for t, owner in type_owner.items():
+        if str(owner or "").strip().lower() == "device":
+            types.add(str(t))
+    return types
+
+
+def _node_type_category(type_name: str) -> str:
+    """查询已注册节点类型的 category（未注册或不可用返回空串）。"""
+    try:
+        from Application.Core.NodeGraph.node_types import _TYPES
+    except Exception:  # noqa: BLE001
+        return ""
+    tdef = _TYPES.get(type_name)
+    return str(getattr(tdef, "category", "") or "") if tdef is not None else ""
+
+
+def scene_device_io_needs(scenes) -> tuple[bool, bool]:
+    """检查场景/节点图是否需要设备 I/O 线程及并口复位 → `(needs_io, needs_parallel)`。
+
+    支持 `Scene`、`NodeCanvas`、字典（`node_graph` / `node_graph_data` / `nodes` /
+    嵌套 `node_groups` 宏组）以及它们的可迭代集合。
+    """
+    node_types: set[str] = set()
+    _collect_node_types(scenes, node_types, set())
+    if not node_types:
+        return False, False
+
+    spd_types = _spd_registered_node_types()
+    needs_io = False
+    needs_parallel = False
+
+    for ntype in node_types:
+        lower = ntype.lower()
+        cat_lower = _node_type_category(ntype).lower()
+        is_parallel = (
+            ntype.startswith("Parallel")
+            or "parallel" in lower
+            or "parallel" in cat_lower
+        )
+        is_io = (
+            is_parallel
+            or ntype in spd_types
+            or ntype.startswith("Serial")
+        )
+        if is_parallel:
+            needs_parallel = True
+            needs_io = True
+        elif is_io:
+            needs_io = True
+        if needs_io and needs_parallel:
+            break
+
+    return needs_io, needs_parallel
+
+
+def start_io(owner: str = "runtime", *, reset_parallel: bool = True) -> bool | str:
+    """启动设备 I/O 层（串口/并口发送线程）。
+
+    返回值:
+      - `"disabled"`: 被 `FVE_DEVICE_IO` / `MGE_DEVICE_IO` 环境变量显式关闭
+      - `True`: 已启动 / 已获取租约
+      - `False`: 产物不含该扩展（正常：纯核心 / 纯采集场景）
+
     含该扩展但起不来 → **抛**（继续跑 = 静默丢刺激）。
     """
+    if _io_disabled_by_env():
+        print("[Runtime] SerialParallelDevice skipped — disabled via FVE_DEVICE_IO / MGE_DEVICE_IO")
+        return "disabled"
     name = "SerialParallelDevice"
-    ok, detail = call(name, "start", owner, required=True)
+    ok, detail = call(name, "start", owner, required=True, reset_parallel=reset_parallel)
     if ok:
         return True
     if detail == "absent":
@@ -181,5 +353,5 @@ def status() -> dict:
 
 __all__ = [
     "INTEGRATIONS", "available", "module", "call",
-    "start_io", "stop_io", "stop_all_io", "status",
+    "scene_device_io_needs", "start_io", "stop_io", "stop_all_io", "status",
 ]

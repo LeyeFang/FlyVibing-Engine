@@ -28,6 +28,7 @@ _tx_queue: Queue = Queue()
 _lock = threading.Lock()
 _ports: dict[str, object] = {}          # "COM2:9600" → pyserial.Serial
 _running: bool = False
+_parallel_reset_done: bool = False       # 当前会话是否已执行启动期 LPT1/2/3 复位
 
 # ── I/O 线程所有权租约 (★ 单线程 + 多租约; 不是每个 owner 一条线程) ──
 #

@@ -32,15 +32,26 @@ def _norm_owner(owner: str) -> str:
     return "runtime" if who == "runtime" else "editor"
 
 
-def start(owner: str = "editor") -> None:
+def _queue_parallel_reset() -> None:
+    """将已知并口地址复位到 0（每个运行会话最多一次）。"""
+    if state._pp is None or state._parallel_reset_done:
+        return
+    state._parallel_reset_done = True
+    for addr in _KNOWN_PARALLEL_ADDRS:
+        state._tx_queue.put_nowait(ParallelTask(addr, b'\x00'))
+
+
+def start(owner: str = "editor", *, reset_parallel: bool = True) -> None:
     """获取 I/O 线程租约（幂等）— 线程不存在时顺便拉起。
 
-    启动后立即复位所有已知并口地址到 0，确保端口处于已知安全状态，
+    启动后按 `reset_parallel` 决定是否复位所有已知并口地址到 0，确保端口处于已知安全状态，
     避免上次运行残留的非零值被误认为有效 trigger。
 
     Args:
         owner: "runtime"（GameRuntime/成品）或 "editor"（编辑器面板/ops）。
                两者可同时持有; "runtime" 优先（PIE 运行期间编辑器无法停掉线程）。
+        reset_parallel: 是否在启动时将已知 LPT 并口地址复位到 0（默认 True；
+                        仅串口场景传 False，避免不必要的并口驱动写入）。
     """
     who = _norm_owner(owner)
     with state._lock:
@@ -51,8 +62,11 @@ def start(owner: str = "editor") -> None:
         else:
             state._owner = "editor"
     if state._running:
+        if reset_parallel:
+            _queue_parallel_reset()
         return
     state._running = True
+    state._parallel_reset_done = False
     from Application.Core.Extension.ExtensionThreads import ExtensionThreadManager
 
     state._io_thread = ExtensionThreadManager.for_extension("device").spawn_io(
@@ -63,10 +77,9 @@ def start(owner: str = "editor") -> None:
         scope="process",
     )
 
-    # ★ 启动时复位所有已知并口地址到 0
-    if state._pp is not None:
-        for addr in _KNOWN_PARALLEL_ADDRS:
-            state._tx_queue.put_nowait(ParallelTask(addr, b'\x00'))
+    # ★ 启动时按需复位所有已知并口地址到 0
+    if reset_parallel:
+        _queue_parallel_reset()
 
 
 def stop(owner: str = "editor") -> None:
@@ -89,6 +102,7 @@ def stop(owner: str = "editor") -> None:
     if not state._running:
         return
     state._running = False
+    state._parallel_reset_done = False
 
     # 清空队列中未发送的数据
     while not state._tx_queue.empty():

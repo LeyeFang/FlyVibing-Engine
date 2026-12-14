@@ -33,6 +33,9 @@ from Application.Core.Diagnostics.DebugEvents import DEFAULT_KEYS as _DEBUG_EVEN
 DEFAULTS: dict = {
     "ui.font_scale": 1.0,
     "ui.language": "en",
+    "ui.theme": "blender_dark",
+    "ui.rounding": 2.0,
+    "ui.border_size": 2.0,
     "server.port": 8977,
     # Debug ▸ Terminal — 事件上报开关 + 事件类型白名单（RuntimeDebugLayer 消费）
     "debug.terminal.enabled": True,
@@ -49,6 +52,8 @@ DEFAULTS: dict = {
 # 数值 clamp: key → (min, max)；枚举: key → 允许值集合（单一权威 — 与 Settings 面板选择集一致）
 CLAMPS: dict = {
     "ui.font_scale": (0.7, 1.6),
+    "ui.rounding": (0.0, 12.0),
+    "ui.border_size": (0.0, 2.0),
 }
 # 整数 clamp（端口等 — 不能用 float 落盘）
 INT_CLAMPS: dict = {
@@ -56,6 +61,7 @@ INT_CLAMPS: dict = {
 }
 CHOICES: dict = {
     "ui.language": ("en",),   # 兜底值; 运行期由已发布语言目录动态推导（_allowed_choices）
+    "ui.theme": ("blender_dark",),
     "agent.acp.preset": ("qodercli", "codebuddy", "opencode", "claude", "custom"),
     "agent.acp.approval": ("ask", "auto_edits", "auto_all"),
 }
@@ -74,6 +80,14 @@ def _allowed_choices(key: str) -> tuple:
             if langs:
                 return langs
         except Exception:  # noqa: BLE001 — 无目录环境回退静态表
+            pass
+    if key == "ui.theme":
+        try:
+            from Application.Editor.UI.Themes import available_themes
+            themes = tuple(available_themes())
+            if themes:
+                return themes
+        except Exception:  # noqa: BLE001 — 回退静态表
             pass
     return CHOICES[key]
 
@@ -259,6 +273,12 @@ class EditorSettings:
                 from Application.Editor.I18n import set_language
                 set_language(str(value))
             except Exception:  # noqa: BLE001
+                pass
+        elif key in ("ui.theme", "ui.rounding", "ui.border_size"):
+            try:
+                from Application.Editor.UI.UIManager import UIManager
+                UIManager.reapply_style()
+            except Exception:  # noqa: BLE001 — 无 imgui 环境跳过
                 pass
         elif key == "debug.terminal.enabled":
             try:

@@ -7,6 +7,7 @@ dist/
 *.egg-info
 Application/Editor/Config
 .txt
+*.code-workspace
 
 # 隐藏文件/目录统一忽略（. 开头）——.vscode/.github/.venv/.editor_cache.json/.dsh-debug 等
 # 例外: 已跟踪的 .gitignore / .gitattributes 不受影响，无需逐行列举

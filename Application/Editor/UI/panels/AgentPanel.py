@@ -8,32 +8,20 @@ from Application.Editor.Agent.AgentPrompts import STARTER_IDS
 from Application.Editor.Agent.AgentService import AgentService
 from Application.Editor.I18n import t
 from Application.Editor.UI.BasePanel import BasePanel
-from Application.Editor.UI.PanelStyle import ERROR_RED, SUCCESS_GREEN, WARNING_AMBER
+from Application.Editor.UI.PanelStyle import theme_vec4
 from Application.Editor.UI.panels.SettingsPanel import SettingsPanel
-
-
-def _rgba(rgb: tuple[float, float, float], alpha: float = 1.0) -> imgui.ImVec4:
-    """Convert PanelStyle 3-tuple RGB to ImGui 4-component ImVec4."""
-    return imgui.ImVec4(float(rgb[0]), float(rgb[1]), float(rgb[2]), float(alpha))
-
-
-_COL_READY = _rgba(SUCCESS_GREEN)
-_COL_BUSY = _rgba(WARNING_AMBER)
-_COL_ERROR = _rgba(ERROR_RED)
-_COL_IDLE = imgui.ImVec4(0.65, 0.65, 0.65, 1.0)
-_COL_USER = imgui.ImVec4(0.55, 0.80, 1.0, 1.0)
 
 
 def _status_text_and_color(status: str) -> tuple[str, imgui.ImVec4]:
     if status == "ready":
-        return t("agent.status.ready"), _COL_READY
+        return t("agent.status.ready"), theme_vec4("success")
     if status == "busy":
-        return t("agent.status.busy"), _COL_BUSY
+        return t("agent.status.busy"), theme_vec4("warning")
     if status == "connecting":
-        return t("agent.status.connecting"), _COL_BUSY
+        return t("agent.status.connecting"), theme_vec4("warning")
     if status == "error":
-        return t("agent.status.error"), _COL_ERROR
-    return t("agent.status.disconnected"), _COL_IDLE
+        return t("agent.status.error"), theme_vec4("error")
+    return t("agent.status.disconnected"), theme_vec4("text_muted")
 
 
 def _role_text(role: str) -> str:
@@ -199,7 +187,7 @@ class AgentPanel(BasePanel):
             _draw_config_strip(snap)
 
         if snap.get("last_error"):
-            imgui.text_colored(_COL_ERROR, str(snap["last_error"]))
+            imgui.text_colored(theme_vec4("error"), str(snap["last_error"]))
 
         # ── Pending permission gate ──
         pending = snap.get("pending_permissions") or []
@@ -207,7 +195,7 @@ class AgentPanel(BasePanel):
             req = pending[0]
             imgui.separator()
             perm_title = t("agent.permission.title", title=str(req.get("title") or "tool"))
-            imgui.text_colored(_COL_BUSY, perm_title)
+            imgui.text_colored(theme_vec4("warning"), perm_title)
             req_id = req.get("id")
             for idx, opt in enumerate(req.get("options") or []):
                 opt_id = str(opt.get("optionId") or "")
@@ -251,9 +239,9 @@ class AgentPanel(BasePanel):
                 role = str(msg.get("role") or "system")
                 role_lbl = _role_text(role)
                 if role == "user":
-                    imgui.text_colored(_COL_USER, role_lbl)
+                    imgui.text_colored(theme_vec4("accent"), role_lbl)
                 elif role == "assistant":
-                    imgui.text_colored(_COL_READY, role_lbl)
+                    imgui.text_colored(theme_vec4("success"), role_lbl)
                 else:
                     imgui.text_disabled(role_lbl)
 

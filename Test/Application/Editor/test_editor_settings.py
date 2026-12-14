@@ -178,8 +178,10 @@ def main() -> int:
     # ═══════════════════════════════════════════════════════════
     print("-- 6. settings page registry --")
     ids = [p.id for p in SettingsPanel.pages()]
-    check("内置五页 (common / export / extensions / agent / debug 同级)",
-          ids == ["common", "export", "extensions", "agent", "debug"], str(ids))
+    check("内置六页 (common / theme / export / extensions / agent / debug 同级)",
+          ids == ["common", "theme", "export", "extensions", "agent", "debug"], str(ids))
+    check("Theme 页独立存在 (order=3)",
+          [p.order for p in SettingsPanel.pages() if p.id == "theme"] == [3])
     check("Export 页来自迁移 (order=10)",
           [p.order for p in SettingsPanel.pages() if p.id == "export"] == [10])
     # 2026-11-10: 扩展管理从主菜单栏移到设置页 —— 该页必须存在且排在 debug 之前，
@@ -195,7 +197,7 @@ def main() -> int:
     check("register_page 返回 id", pid == "demo")
     check("排序按 (order, id)",
           [p.id for p in SettingsPanel.pages()]
-          == ["common", "demo", "export", "extensions", "agent", "debug"],
+          == ["common", "theme", "demo", "export", "extensions", "agent", "debug"],
           str([p.id for p in SettingsPanel.pages()]))
     try:
         SettingsPanel.register_page(SettingsPage(id="demo", title_key="demo", draw_fn=lambda: None))
@@ -217,7 +219,7 @@ def main() -> int:
     check("unregister_page 未命中 false", SettingsPanel.unregister_page("demo") is False)
     check("测试不留垃圾页",
           [p.id for p in SettingsPanel.pages()]
-          == ["common", "export", "extensions", "agent", "debug"],
+          == ["common", "theme", "export", "extensions", "agent", "debug"],
           str([p.id for p in SettingsPanel.pages()]))
 
     # ═══════════════════════════════════════════════════════════
@@ -282,6 +284,66 @@ def main() -> int:
     second = _free_node_position(canvas, (100.0, 100.0))
     check("Add Node 连续落点不重叠", second != first, f"{first} -> {second}")
     SettingsPanel.visible = False   # 复位，避免影响同进程后续测试
+
+    # ── 9. 主题 / 圆角 / 线宽 (EditorSettings + PanelStyle + ops) ──
+    print("-- 9. themes / rounding / border_size --")
+    from Application.Editor.UI.Themes import available_themes, get_theme
+    from Application.Editor.UI.PanelStyle import (
+        apply_custom_style,
+        current_theme,
+        is_light_theme,
+        theme_color,
+    )
+
+    EditorSettings._reset_for_tests()
+    _rm_settings_file()
+    EditorSettings.load()
+    check("主题/圆角/线宽默认值 (blender_dark / 2.0 / 2.0)",
+          EditorSettings.get("ui.theme") == "blender_dark"
+          and EditorSettings.get("ui.rounding") == 2.0
+          and EditorSettings.get("ui.border_size") == 2.0)
+
+    expected_themes = [
+        "blender_dark",
+        "houdini",
+        "vscode_dark",
+        "vscode_light",
+        "solarized_light",
+        "catppuccin_latte",
+    ]
+    check("精选 6 套主题全部注册", available_themes() == expected_themes, str(available_themes()))
+
+    for tid in expected_themes:
+        val = EditorSettings.set("ui.theme", tid)
+        check(f"ui.theme 可设为 {tid}", val == tid)
+    check("非法主题回退 blender_dark", EditorSettings.set("ui.theme", "no_such_theme") == "blender_dark")
+
+    check("ui.rounding clamp 0..12",
+          EditorSettings.set("ui.rounding", -5.0) == 0.0
+          and EditorSettings.set("ui.rounding", 30.0) == 12.0
+          and EditorSettings.set("ui.rounding", 6.0) == 6.0)
+    check("ui.border_size clamp 0..2",
+          EditorSettings.set("ui.border_size", -1.0) == 0.0
+          and EditorSettings.set("ui.border_size", 5.0) == 2.0
+          and EditorSettings.set("ui.border_size", 1.0) == 1.0)
+
+    # 无头热切换验证
+    applied_theme = apply_custom_style("catppuccin_latte", rounding=6.0, border_size=1.0)
+    check("热切换浅色主题生效 (catppuccin_latte)",
+          applied_theme.id == "catppuccin_latte"
+          and current_theme().id == "catppuccin_latte"
+          and is_light_theme() is True
+          and theme_color("accent") == get_theme("catppuccin_latte").colors["accent"])
+
+    # settings.* ops 往返
+    LiveCommandServer._register_ops()
+    op_res = LiveCommandServer._op_settings_set({"key": "ui.theme", "value": "vscode_light"})
+    op_get = LiveCommandServer._op_settings_get({"key": "ui.theme"})
+    check("settings.set/get 支持 ui.theme",
+          op_res.get("value") == "vscode_light" and op_get == {"key": "ui.theme", "value": "vscode_light"})
+
+    # 恢复默认样式避免污染同进程测试
+    apply_custom_style("blender_dark", rounding=2.0, border_size=2.0)
 
     # ── 收尾: 复位 + 清理沙箱 ──
     EditorSettings._reset_for_tests()

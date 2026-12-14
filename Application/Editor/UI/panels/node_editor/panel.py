@@ -21,7 +21,7 @@ from imgui_bundle import imgui
 from imgui_bundle import imgui_node_editor as node_ed
 
 from Application.Editor.UI.BasePanel import BasePanel
-from Application.Editor.UI.PanelStyle import ERROR_RED
+from Application.Editor.UI.PanelStyle import ERROR_RED, theme_color, theme_vec4
 from Application.Editor.I18n import t
 
 from Application.Core.NodeGraph import (
@@ -483,8 +483,8 @@ class NodeEditorPanel(SelectionMixin, GroupContextMixin, GroupsWindowMixin,
 
         # ── 画布背景色 & 网格 ──
         s = ne.get_style()
-        s.set_color_(ne.StyleColor.bg,   _col((0.090, 0.090, 0.090), 1.00))
-        s.set_color_(ne.StyleColor.grid, _col((0.180, 0.180, 0.180), 0.50))
+        s.set_color_(ne.StyleColor.bg,   _col(theme_color("viewport_bg"), 1.00))
+        s.set_color_(ne.StyleColor.grid, _col(theme_color("grid"), 0.55))
 
         # ★ 工具栏已经占用了窗口顶部；画布必须使用“剩余内容区”而不是
         #   draw() 开头的完整 avail。否则独立标签页/高窗口下画布高度多出
@@ -611,7 +611,7 @@ class NodeEditorPanel(SelectionMixin, GroupContextMixin, GroupsWindowMixin,
                     canvas_pos.y + canvas_avail.y / 2 - 10,
                 ))
                 imgui.text_colored(
-                    imgui.ImVec4(0.400, 0.400, 0.400, 1.00),
+                    theme_vec4("text_disabled"),
                     t("node_editor.empty_hint"),
                 )
         finally:
@@ -705,7 +705,7 @@ class NodeEditorPanel(SelectionMixin, GroupContextMixin, GroupsWindowMixin,
         scene = EditorHost.get_active_scene()
         if scene is None:
             imgui.text_colored(
-                imgui.ImVec4(0.55, 0.55, 0.55, 1.00),
+                theme_vec4("text_disabled"),
                 t("node_editor.scene_none"),
             )
             return
@@ -725,11 +725,11 @@ class NodeEditorPanel(SelectionMixin, GroupContextMixin, GroupsWindowMixin,
         elif gt == "overlay":
             gt_color = imgui.ImVec4(0.55, 0.65, 1.0, 0.85)
         else:
-            gt_color = imgui.ImVec4(1.0, 1.0, 1.0, 0.70)
+            gt_color = theme_vec4("text_muted", 0.90)
 
         # ── 标签 ──
         imgui.text_colored(
-            imgui.ImVec4(0.55, 0.55, 0.55, 1.00),
+            theme_vec4("text_muted"),
             t("scene.header"),
         )
         imgui.same_line()
@@ -973,7 +973,7 @@ class NodeEditorPanel(SelectionMixin, GroupContextMixin, GroupsWindowMixin,
             pin_border = ((0.60, 0.90, 0.64, 0.90) if not hovered
                           else (1.00, 0.84, 0.34, 1.00))
             ne.push_style_color(ne.StyleColor.node_bg,
-                                imgui.ImVec4(0.10, 0.11, 0.10, 0.92))
+                                theme_vec4("panel", 0.94))
             ne.push_style_color(ne.StyleColor.node_border,
                                 imgui.ImVec4(*node_border))
             ne.push_style_color(ne.StyleColor.hov_node_border,
@@ -1509,13 +1509,13 @@ class NodeEditorPanel(SelectionMixin, GroupContextMixin, GroupsWindowMixin,
             alias = str(getattr(inst, "alias", "") or "")
             if alias:
                 imgui.same_line()
-                imgui.push_style_color(imgui.Col_.text, _col(TEXT_DISABLED))
+                imgui.push_style_color(imgui.Col_.text, theme_vec4("text_disabled"))
                 imgui.text(f"@{alias}")
                 imgui.pop_style_color(1)
             else:
                 # 未命名节点: 显示稳定 nid, 便于在画布/查询列表间对应
                 imgui.same_line()
-                imgui.push_style_color(imgui.Col_.text, _col(TEXT_DISABLED))
+                imgui.push_style_color(imgui.Col_.text, theme_vec4("text_disabled"))
                 imgui.text(f"#{nid}")
                 imgui.pop_style_color(1)
 

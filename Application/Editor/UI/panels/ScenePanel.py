@@ -1,12 +1,7 @@
 from imgui_bundle import imgui
 
 from Application.Editor.UI.BasePanel import BasePanel
-from Application.Editor.UI.PanelStyle import (
-    BLENDER_ORANGE,
-    SUCCESS_GREEN,
-    WARNING_AMBER,
-    ERROR_RED,
-)
+from Application.Editor.UI.PanelStyle import theme_vec4
 from Application.Editor.Services.ControllerRegistry import (
     get_ctrl,
     NAME_SIMULATION,
@@ -233,7 +228,7 @@ class ScenePanel(BasePanel):
 
         if imgui.begin_popup("new_scene_popup"):
             imgui.text_colored(
-                imgui.ImVec4(*BLENDER_ORANGE, 0.90), t("scene.new"))
+                theme_vec4("accent", 0.90), t("scene.new"))
             imgui.spacing()
             imgui.push_item_width(180)
             changed, self._new_scene_name = imgui.input_text_with_hint(
@@ -267,7 +262,7 @@ class ScenePanel(BasePanel):
 
         # ▶ Run — 绿色（仅在停止状态可用）
         imgui.push_style_color(
-            imgui.Col_.text, imgui.ImVec4(*SUCCESS_GREEN, 1.00))
+            imgui.Col_.text, theme_vec4("success", 1.00))
         imgui.begin_disabled(not self._sim_ctrl.is_stopped())
         if imgui.button(f"{fa.ICON_FA_PLAY}  " + t("scene.run"), (btn_w, 0)):
             self._sim_ctrl.play()
@@ -278,7 +273,7 @@ class ScenePanel(BasePanel):
 
         # ⏸ Pause — 琥珀色（仅在运行时可用）
         imgui.push_style_color(
-            imgui.Col_.text, imgui.ImVec4(*WARNING_AMBER, 1.00))
+            imgui.Col_.text, theme_vec4("warning", 1.00))
         imgui.begin_disabled(not self._sim_ctrl.is_running())
         if imgui.button(f"{fa.ICON_FA_PAUSE}  " + t("scene.pause"), (btn_w, 0)):
             self._sim_ctrl.pause()
@@ -289,7 +284,7 @@ class ScenePanel(BasePanel):
 
         # ■ Stop — 红色（仅在未停止时可用）
         imgui.push_style_color(
-            imgui.Col_.text, imgui.ImVec4(*ERROR_RED, 1.00))
+            imgui.Col_.text, theme_vec4("error", 1.00))
         imgui.begin_disabled(self._sim_ctrl.is_stopped())
         if imgui.button(f"{fa.ICON_FA_STOP}  " + t("scene.stop"), (btn_w, 0)):
             self._sim_ctrl.stop()
@@ -309,7 +304,7 @@ class ScenePanel(BasePanel):
         imgui.spacing()
         imgui.spacing()
         imgui.text_colored(
-            imgui.ImVec4(*BLENDER_ORANGE, 1.00), title)
+            theme_vec4("accent", 1.00), title)
         imgui.spacing()
 
     # ============================================================
@@ -337,7 +332,7 @@ class ScenePanel(BasePanel):
         # ── 3D 按钮 ──
         if is_3d:
             imgui.push_style_color(
-                imgui.Col_.button, imgui.ImVec4(*BLENDER_ORANGE, 0.60))
+                imgui.Col_.button, theme_vec4("accent", 0.60))
         if imgui.button(t("scene.mode.3d"), (btn_w, 0)):
             self._browser_ctrl.set_game_type("3d")
             self._viewport_ctrl.switch_to_3d()
@@ -349,7 +344,7 @@ class ScenePanel(BasePanel):
         # ── 2D 按钮 ──
         if is_2d:
             imgui.push_style_color(
-                imgui.Col_.button, imgui.ImVec4(*BLENDER_ORANGE, 0.60))
+                imgui.Col_.button, theme_vec4("accent", 0.60))
         if imgui.button(t("scene.mode.2d"), (btn_w, 0)):
             self._browser_ctrl.set_game_type("2d")
             self._viewport_ctrl.switch_to_2d()
@@ -361,7 +356,7 @@ class ScenePanel(BasePanel):
         # ── Overlay 按钮 ──
         if is_overlay:
             imgui.push_style_color(
-                imgui.Col_.button, imgui.ImVec4(*BLENDER_ORANGE, 0.60))
+                imgui.Col_.button, theme_vec4("accent", 0.60))
         if imgui.button(t("scene.mode.overlay"), (btn_w, 0)):
             self._browser_ctrl.set_game_type("overlay")
             self._viewport_ctrl.switch_to_overlay()
@@ -383,7 +378,7 @@ class ScenePanel(BasePanel):
         root_ids = self._browser_ctrl.get_root_entities()
         if not root_ids:
             imgui.text_colored(
-                imgui.ImVec4(0.400, 0.400, 0.400, 1.00), t("scene.empty")
+                theme_vec4("text_disabled"), t("scene.empty")
             )
             if imgui.begin_drag_drop_target():
                 payload = imgui.accept_drag_drop_payload_py_id("ENTITY")
@@ -491,7 +486,7 @@ class ScenePanel(BasePanel):
         eye_visible = self._browser_ctrl.is_editor_visible(entity_id)
         eye_icon = fa.ICON_FA_EYE if eye_visible else fa.ICON_FA_EYE_SLASH
         if not eye_visible:
-            imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(0.35, 0.35, 0.35, 1.00))
+            imgui.push_style_color(imgui.Col_.text, theme_vec4("text_disabled"))
         if imgui.small_button(f"{eye_icon}##eye_{entity_id}"):
             # ★ 递归设置实体树可见性 (父 → 所有子实体)
             self._browser_ctrl.set_editor_visible_tree(entity_id, not eye_visible)
@@ -541,7 +536,7 @@ class ScenePanel(BasePanel):
         if imgui.begin_drag_drop_source():
             imgui.set_drag_drop_payload_py_id("ENTITY", entity_id)
             imgui.text_colored(
-                imgui.ImVec4(*BLENDER_ORANGE, 1.00),
+                theme_vec4("accent", 1.00),
                 t("scene.entity.default_name", id=entity_id)
             )
             imgui.end_drag_drop_source()
@@ -592,7 +587,7 @@ class ScenePanel(BasePanel):
 
             # ★ Delete 使用红色文字
             imgui.push_style_color(
-                imgui.Col_.text, imgui.ImVec4(*ERROR_RED, 1.00))
+                imgui.Col_.text, theme_vec4("error", 1.00))
             if imgui.menu_item(f"{fa.ICON_FA_TRASH}  " + t("scene.entity.delete"), "Del", False, True)[0]:
                 self._browser_ctrl.delete_entity(entity_id)
                 self._selection_ctrl.clear()
@@ -678,7 +673,7 @@ class ScenePanel(BasePanel):
 
             if not use_local:
                 imgui.push_style_color(
-                    imgui.Col_.button, imgui.ImVec4(*BLENDER_ORANGE, 0.50))
+                    imgui.Col_.button, theme_vec4("accent", 0.50))
             if imgui.button(t("scene.transform.global"), (btn_w, 0)):
                 self._transform_local = False
             if not use_local:
@@ -686,7 +681,7 @@ class ScenePanel(BasePanel):
             imgui.same_line()
             if use_local:
                 imgui.push_style_color(
-                    imgui.Col_.button, imgui.ImVec4(*BLENDER_ORANGE, 0.50))
+                    imgui.Col_.button, theme_vec4("accent", 0.50))
             if imgui.button(t("scene.transform.local"), (btn_w, 0)):
                 self._transform_local = True
             if use_local:
@@ -784,7 +779,7 @@ class ScenePanel(BasePanel):
                         self._browser_ctrl.set_camera_clip(entity_id, near_val, new_far)
 
                     if cam.get('is_primary'):
-                        imgui.text_colored(imgui.ImVec4(*WARNING_AMBER, 1.00), t("scene.camera.primary"))
+                        imgui.text_colored(theme_vec4("warning", 1.00), t("scene.camera.primary"))
                 else:
                     imgui.text_disabled(t("scene.camera.unavailable"))
 
@@ -1267,7 +1262,7 @@ class ScenePanel(BasePanel):
 
         if imgui.begin_popup("add_component_popup"):
             imgui.text_colored(
-                imgui.ImVec4(*BLENDER_ORANGE, 0.90), t("scene.add_component.title"))
+                theme_vec4("accent", 0.90), t("scene.add_component.title"))
             for comp_name in addable:
                 if imgui.menu_item(component_label(comp_name), "", False, True)[0]:
                     self._browser_ctrl.add_component(entity_id, comp_name)

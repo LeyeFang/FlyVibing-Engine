@@ -17,11 +17,7 @@ from imgui_bundle import imgui
 from imgui_bundle import icons_fontawesome_6 as fa
 
 from Application.Editor.UI.BasePanel import BasePanel
-from Application.Editor.UI.PanelStyle import (
-    BLENDER_ORANGE,
-    SUCCESS_GREEN,
-    TEXT_DISABLED,
-)
+from Application.Editor.UI.PanelStyle import theme_vec4
 from Application.Editor.Services.ControllerRegistry import (
     get_ctrl,
     NAME_RESOURCE_BROWSER,
@@ -199,7 +195,7 @@ class ResourcePanel(BasePanel):
         # ── New Material 按钮 ──
         new_mat_w = av * 0.24
         imgui.push_style_color(
-            imgui.Col_.text, imgui.ImVec4(*SUCCESS_GREEN, 1.00))
+            imgui.Col_.text, theme_vec4("success", 1.00))
         if imgui.button(f"{fa.ICON_FA_PLUS}  " + t("resource.new_material"), (new_mat_w, 0)):
             mid = self._resource_ctrl.new_material()
             self._selected_type = "material"
@@ -259,7 +255,7 @@ class ResourcePanel(BasePanel):
             was_active = (self._active_tab == i)
             if was_active:
                 imgui.push_style_color(
-                    imgui.Col_.button, imgui.ImVec4(*BLENDER_ORANGE, 0.40))
+                    imgui.Col_.button, theme_vec4("accent", 0.40))
             if imgui.button(f"{icon}{'  ' if icon else ''}{label}", (tab_w, 0)):
                 self._active_tab = i
                 self._selected_id = None
@@ -295,7 +291,7 @@ class ResourcePanel(BasePanel):
                 imgui.get_cursor_pos_x()
                 + (imgui.get_content_region_avail().x - hint_w) * 0.5
             )
-            imgui.text_colored(imgui.ImVec4(*TEXT_DISABLED, 1.00), hint)
+            imgui.text_colored(theme_vec4("text_disabled", 1.00), hint)
             imgui.end_child()
             return
 
@@ -356,7 +352,7 @@ class ResourcePanel(BasePanel):
         # ── 选中高亮 ──
         if is_selected:
             imgui.push_style_color(
-                imgui.Col_.header, imgui.ImVec4(*BLENDER_ORANGE, 0.50))
+                imgui.Col_.header, theme_vec4("accent", 0.50))
 
         # 主卡片 selectable
         selected = imgui.selectable(
@@ -437,7 +433,7 @@ class ResourcePanel(BasePanel):
             type_label = _type_label(self._selected_type)
             imgui.same_line()
             imgui.text_colored(
-                imgui.ImVec4(*BLENDER_ORANGE, 1.00),
+                theme_vec4("accent", 1.00),
                 f"  |  {icon}  {type_label} #{self._selected_id}",
             )
 

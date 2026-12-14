@@ -11,7 +11,7 @@ from Application.Core.Signature import (
     normalize_provider,
 )
 from Application.Editor.UI.BasePanel import BasePanel
-from Application.Editor.UI.PanelStyle import apply_custom_style
+from Application.Editor.UI.PanelStyle import apply_custom_style, theme_vec4
 from Application.Editor.UI.FileDialog import FileDialog
 from Application.Editor.Services.ImportService import ImportService
 from Application.Editor.I18n import t
@@ -98,14 +98,25 @@ class UIManager:
     # ============================================================
 
     @classmethod
+    def reapply_style(cls) -> None:
+        """从 EditorSettings 读取当前主题/圆角/线宽并立即应用（支持热切换）。"""
+        from Application.Editor.EditorSettings import EditorSettings
+        apply_custom_style(
+            theme_id=str(EditorSettings.get("ui.theme")),
+            rounding=float(EditorSettings.get("ui.rounding")),
+            border_size=float(EditorSettings.get("ui.border_size")),
+        )
+        if imgui.get_current_context() is not None:
+            cls._style_applied = True
+
+    @classmethod
     def draw_all(
         cls
     ) -> None:
         """每帧由 ImguiLayer 调用：菜单栏 → 右侧 DockSpace → 各面板"""
         # 首次运行时应用自定义主题
         if not cls._style_applied:
-            apply_custom_style()
-            cls._style_applied = True
+            cls.reapply_style()
 
         # ── 主视口 / 菜单栏 ──
         # begin_main_menu_bar 自己创建 ##MainMenuBar 窗口；不再套一层全屏
@@ -812,7 +823,7 @@ class UIManager:
         imgui.push_style_var(imgui.StyleVar_.window_rounding, 0.0)
         imgui.push_style_var(imgui.StyleVar_.window_border_size, 0.0)
         imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(10, 3))
-        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(0.176, 0.176, 0.176, 1.00))
+        imgui.push_style_color(imgui.Col_.window_bg, theme_vec4("menubar", 1.00))
 
         window_flags = (
             imgui.WindowFlags_.no_title_bar

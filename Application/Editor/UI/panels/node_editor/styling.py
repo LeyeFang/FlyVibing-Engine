@@ -9,6 +9,7 @@ from imgui_bundle import imgui_node_editor as node_ed
 
 from Application.Editor.UI.PanelStyle import (
     TEXT_DISABLED,
+    theme_color,
 )
 
 
@@ -23,8 +24,8 @@ def _col(c: tuple, a: float = 1.0) -> imgui.ImVec4:
 def _apply_ne_style(accent: tuple):
     """设置当前节点的 node-editor 样式色（边框、选中、悬停、pin）"""
     s = node_ed.get_style()
-    bg_near_black = (0.110, 0.110, 0.110)
-    s.set_color_(node_ed.StyleColor.node_bg,           _col(bg_near_black, 0.95))
+    panel_bg = theme_color("panel")
+    s.set_color_(node_ed.StyleColor.node_bg,           _col(panel_bg, 0.95))
     s.set_color_(node_ed.StyleColor.node_border,       _col(accent, 0.50))
     s.set_color_(node_ed.StyleColor.sel_node_border,   _col(accent, 1.00))
     s.set_color_(node_ed.StyleColor.hov_node_border,   _col(accent, 0.75))

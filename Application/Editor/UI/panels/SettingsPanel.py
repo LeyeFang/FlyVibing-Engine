@@ -27,6 +27,8 @@ from Application.Editor.EditorSettings import EditorSettings
 from Application.Editor.I18n import t
 from Application.Editor.Services.ControllerRegistry import NAME_SIMULATION, get_ctrl
 from Application.Editor.UI.BasePanel import BasePanel
+from Application.Editor.UI.PanelStyle import theme_vec4
+from Application.Editor.UI.Themes import available_themes, get_theme, theme_label
 
 
 @dataclass
@@ -206,6 +208,46 @@ def _draw_common_page() -> None:
     if changed:
         EditorSettings.set("server.port", new_port)
     imgui.text_disabled(t("settings.common.port_note"))
+
+
+# ════════════════════════════════════════════════════════════════
+# 内置页: Theme（界面主题 / 圆角 / 边框线宽，即时热切换）
+# ════════════════════════════════════════════════════════════════
+
+def _draw_theme_page() -> None:
+    """Theme 页 — 主题风格、圆角半径与边框线宽（即时生效）。"""
+    imgui.text_disabled(t("settings.page.theme"))
+    imgui.separator()
+
+    cur_theme = str(EditorSettings.get("ui.theme"))
+    theme_ids = available_themes()
+    theme_labels = [theme_label(tid) for tid in theme_ids]
+    tidx = theme_ids.index(cur_theme) if cur_theme in theme_ids else 0
+    changed, new_tidx = imgui.combo(f"{t('settings.common.theme')}##ui_theme", tidx, theme_labels)
+    if changed:
+        EditorSettings.set("ui.theme", theme_ids[new_tidx])
+    imgui.text_disabled(t("settings.common.instant"))
+
+    imgui.spacing()
+    cur_rounding = float(EditorSettings.get("ui.rounding"))
+    changed, new_rounding = imgui.slider_float(
+        f"{t('settings.common.rounding')}##ui_rounding", cur_rounding, 0.0, 12.0, "%.0f px"
+    )
+    if changed:
+        EditorSettings.set("ui.rounding", float(round(new_rounding)))
+
+    cur_border = float(EditorSettings.get("ui.border_size"))
+    changed, new_border = imgui.slider_float(
+        f"{t('settings.common.border_size')}##ui_border_size", cur_border, 0.0, 2.0, "%.1f px"
+    )
+    if changed:
+        EditorSettings.set("ui.border_size", round(float(new_border) * 2.0) / 2.0)
+
+    imgui.spacing()
+    if imgui.small_button(f"{t('settings.common.theme_reset_shape')}##ui_theme_reset_shape"):
+        theme_obj = get_theme(cur_theme)
+        EditorSettings.set("ui.rounding", theme_obj.default_rounding)
+        EditorSettings.set("ui.border_size", theme_obj.default_border)
 
 
 # ════════════════════════════════════════════════════════════════
@@ -473,7 +515,7 @@ def _draw_extensions_page() -> None:
             imgui.bullet_text(f"{t('settings.ext.detail.python')}: "
                               f"{python.get('executable')}  ({python.get('source', '')})")
             for problem in python.get("problems") or []:
-                imgui.text_colored(imgui.ImVec4(0.85, 0.60, 0.25, 1.0), f"    {problem}")
+                imgui.text_colored(theme_vec4("warning"), f"    {problem}")
 
         roots = _extension_example_roots(ext_id)
         if roots:
@@ -487,7 +529,7 @@ def _draw_extensions_page() -> None:
                               f"({', '.join(ops[:4])}{'…' if len(ops) > 4 else ''})")
 
         if row.get("error"):
-            imgui.text_colored(imgui.ImVec4(0.85, 0.35, 0.30, 1.0), str(row["error"]))
+            imgui.text_colored(theme_vec4("error"), str(row["error"]))
 
         # ── 启停（内置只读）──
         if row.get("always_on"):
@@ -553,7 +595,7 @@ def _draw_extensions_page() -> None:
                 if ok_fb:
                     imgui.text_disabled(msg_fb)
                 else:
-                    imgui.text_colored(imgui.ImVec4(0.85, 0.35, 0.30, 1.0), msg_fb)
+                    imgui.text_colored(theme_vec4("error"), msg_fb)
         imgui.tree_pop()
 
 
@@ -636,10 +678,10 @@ def _draw_agent_page() -> None:
     resolved, _argv, disp_cmd = resolve_launch_spec(cur_preset, _AGENT_CMD_BUF, _AGENT_ARGS_BUF)
     if resolved:
         detected_msg = t("settings.agent.detected", path=resolved)
-        imgui.text_colored(imgui.ImVec4(0.35, 0.80, 0.45, 1.0), detected_msg)
+        imgui.text_colored(theme_vec4("success"), detected_msg)
     else:
         missing_msg = t("settings.agent.not_found", cmd=disp_cmd or "-")
-        imgui.text_colored(imgui.ImVec4(0.85, 0.60, 0.25, 1.0), missing_msg)
+        imgui.text_colored(theme_vec4("warning"), missing_msg)
 
     # ── Command & Args override [自由度: L2 开放输入] ──
     ch_cmd, new_cmd = imgui.input_text(
@@ -732,10 +774,10 @@ def _draw_agent_page() -> None:
             proto = ping_res.get("protocol_version") or "-"
             ms = ping_res.get("elapsed_ms") or 0
             ok_line = t("settings.agent.ping_ok", title=title, version=ver, proto=proto, ms=ms)
-            imgui.text_colored(imgui.ImVec4(0.35, 0.80, 0.45, 1.0), ok_line)
+            imgui.text_colored(theme_vec4("success"), ok_line)
         else:
             err_line = t("settings.agent.ping_err", error=ping_res.get("error") or "failed")
-            imgui.text_colored(imgui.ImVec4(0.85, 0.35, 0.30, 1.0), err_line)
+            imgui.text_colored(theme_vec4("error"), err_line)
 
     sess_id = snap.get("session_id") or "-"
     st_label = _agent_status_label(str(snap.get("status") or "disconnected"))
@@ -745,6 +787,8 @@ def _draw_agent_page() -> None:
 # ── 内置页注册（import 即注册 — 与面板类同批加载; id 稳定不可改名） ──
 SettingsPanel.register_page(SettingsPage(
     id="common", title_key="settings.page.common", draw_fn=_draw_common_page, order=0))
+SettingsPanel.register_page(SettingsPage(
+    id="theme", title_key="settings.page.theme", draw_fn=_draw_theme_page, order=3))
 SettingsPanel.register_page(SettingsPage(
     id="export", title_key="settings.page.export", draw_fn=_draw_export_page, order=10))
 SettingsPanel.register_page(SettingsPage(

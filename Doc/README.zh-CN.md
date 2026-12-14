@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="../Resource/Icons/FlyVibing-Logo.jpeg" alt="FlyVibingEngine Logo" width="240" />
+  <img src="../Resource/Icons/FlyVibing-Logo-github-README.jpeg" alt="FlyVibingEngine Logo" width="680" />
 </p>
 
 # FlyVibingEngine

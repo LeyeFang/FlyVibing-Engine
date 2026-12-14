@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Resource/Icons/FlyVibing-Logo.jpeg" alt="FlyVibingEngine Logo" width="240" />
+</p>
+
 # FlyVibingEngine
 
 **Language:** English | [简体中文](Doc/README.zh-CN.md)

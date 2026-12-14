@@ -208,7 +208,9 @@ def main() -> int:
         # ── 6. 安全模式：FVE_EXTENSIONS_BUNDLED=off ──
         print("── safe mode ──")
         os.environ["FVE_EXTENSIONS_BUNDLED"] = "off"
-        ExtensionManager.rescan()
+        # 模拟以 FVE_EXTENSIONS_BUNDLED=off 冷启动（rescan() 现为非破坏性增量扫描，不卸载已装载扩展）
+        ExtensionManager.unload_all()
+        ExtensionManager.scan()
         off_infos = {i["id"]: i for i in ExtensionManager.list_infos()}
         check("builtin activation disabled by env",
               all(off_infos[eid]["always_on"] is False for eid in loadable_bundled),

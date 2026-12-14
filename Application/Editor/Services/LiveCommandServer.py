@@ -337,6 +337,7 @@ class LiveCommandServer:
             "extension.enable": cls._op_extension_enable,
             "extension.disable": cls._op_extension_disable,
             "extension.reload": cls._op_extension_reload,
+            "extension.rescan": cls._op_extension_rescan,
             # ── settings（编辑器全局设置; 与设置面板同一业务单点 EditorSettings） ──
             "settings.get": cls._op_settings_get,
             "settings.set": cls._op_settings_set,
@@ -2002,6 +2003,13 @@ class LiveCommandServer:
         from Application.Editor.Extensions.ExtensionManager import ExtensionManager
 
         return ExtensionManager.reload(ext_id, force=force)
+
+    @staticmethod
+    def _op_extension_rescan(args: dict) -> dict:
+        """增量重扫扩展发现目录（发现新增/变更/移除的未装载扩展；不中断已装载扩展）。"""
+        from Application.Editor.Extensions.ExtensionManager import ExtensionManager
+
+        return ExtensionManager.rescan()
 
     # ── settings.* ops（UI 同路径: Settings 面板 ▸ Common / Edit ▸ Preferences） ──
 

@@ -486,8 +486,8 @@ class ExtensionManager:
             cls.scan()
 
     @classmethod
-    def scan(cls) -> None:
-        """发现并解析全部扩展; 自动装载已启用者。"""
+    def _discover_manifests(cls) -> dict[str, ExtensionInfo]:
+        """扫描全部扩展根目录（Functions + 用户目录）并解析 manifest，返回 {id: ExtensionInfo}。"""
         cls._builtin_cache = None          # allowlist / .gitignore 可能刚被改过
         root = Path(cls._engine_root())
         paths: list[Path] = []
@@ -506,7 +506,40 @@ class ExtensionManager:
                       f"(first: {infos[info.id].manifest_path})")
                 continue
             infos[info.id] = info
+        return infos
 
+    @staticmethod
+    def _manifest_signature(info: ExtensionInfo) -> tuple:
+        """用于比较未装载扩展的磁盘 manifest 元数据是否发生变化。"""
+        return (
+            info.id,
+            info.name,
+            info.version,
+            info.api_version,
+            info.maturity,
+            info.description,
+            info.entry,
+            tuple(info.capabilities or ()),
+            tuple(info.requires or ()),
+            info.provider,
+            bool(info.export),
+            json.dumps(info.python or {}, sort_keys=True),
+            json.dumps(info.docs or {}, sort_keys=True),
+            json.dumps(info.reload_policy or {}, sort_keys=True),
+            info.node_widgets,
+            json.dumps(info.runtime_contract or {}, sort_keys=True),
+            os.path.normcase(os.path.abspath(info.dir)) if info.dir else "",
+            os.path.normcase(os.path.abspath(info.manifest_path)) if info.manifest_path else "",
+            info.scope,
+            bool(info.bundled),
+            bool(info.loadable),
+            info.error,
+        )
+
+    @classmethod
+    def scan(cls) -> None:
+        """发现并解析全部扩展; 自动装载已启用者。"""
+        infos = cls._discover_manifests()
         cls._infos = infos
         cls._scanned = True
 
@@ -554,12 +587,86 @@ class ExtensionManager:
               f"{'' if force_bundled else ' (FVE_EXTENSIONS_BUNDLED=off)'}")
 
     @classmethod
-    def rescan(cls) -> None:
-        """卸载全部已装载扩展并重新扫描（Extensions 菜单 ▸ Rescan）。"""
-        for info in cls._infos.values():
-            if info.loaded:
-                cls._unload(info)
-        cls.scan()
+    def rescan(cls) -> dict:
+        """非破坏性增量重扫全部发现根目录（Functions + 用户目录）。
+
+        - 已装载扩展（`info.loaded == True`）保持原样，不卸载、不覆盖、不中断运行期实例；
+        - 新增扩展按正常 manifest 校验加入注册表（坏 manifest 记为 `broken`）；
+        - 已知但未装载扩展：磁盘 manifest 变化或从 broken 修复时刷新元数据，目录/manifest
+          消失时从注册表移除并记入 `removed`。
+        """
+        discovered = cls._discover_manifests()
+        existing = dict(cls._infos)
+
+        new_infos: dict[str, ExtensionInfo] = {}
+        added: list[str] = []
+        updated: list[str] = []
+        removed: list[str] = []
+
+        for ext_id, old_info in existing.items():
+            if old_info.loaded:
+                # 已装载扩展原样保留，不中断其运行期状态与实例
+                new_infos[ext_id] = old_info
+                continue
+            fresh = discovered.get(ext_id)
+            if fresh is None:
+                removed.append(ext_id)
+                continue
+            if cls._manifest_signature(old_info) != cls._manifest_signature(fresh):
+                fresh.enabled = old_info.enabled
+                new_infos[ext_id] = fresh
+                updated.append(ext_id)
+            else:
+                new_infos[ext_id] = old_info
+
+        for ext_id, fresh in discovered.items():
+            if ext_id in existing:
+                continue
+            new_infos[ext_id] = fresh
+            added.append(ext_id)
+
+        cls._infos = new_infos
+        cls._scanned = True
+
+        if cls.bundled_activation():
+            state = cls._read_state()
+            stale = [ext_id for ext_id in state
+                     if (new_infos.get(ext_id) is not None and new_infos[ext_id].bundled)]
+            if stale:
+                for ext_id in stale:
+                    state.pop(ext_id, None)
+                cls._write_state(state)
+                print(f"[Extensions] state pruned (built-in is always-on): {sorted(stale)}")
+
+        added.sort()
+        updated.sort()
+        removed.sort()
+        broken = sorted(i.id for i in new_infos.values() if i.error)
+        summaries = [
+            {
+                "id": info.id,
+                "status": info.status(),
+                "scope": info.scope or ("builtin" if info.bundled else "user"),
+                "loaded": bool(info.loaded),
+                "enabled": bool(info.enabled),
+                "loadable": bool(info.loadable),
+                "dir": info.dir,
+                "error": info.error,
+            }
+            for info in sorted(new_infos.values(), key=lambda i: i.id)
+        ]
+
+        print(f"[Extensions] rescan: {len(new_infos)} total"
+              f" (+{len(added)} added, ~{len(updated)} updated,"
+              f" -{len(removed)} removed, {len(broken)} broken)")
+        return {
+            "added": added,
+            "updated": updated,
+            "removed": removed,
+            "broken": broken,
+            "total": len(new_infos),
+            "extensions": summaries,
+        }
 
     @classmethod
     def _restore_panel_intents(cls, infos: dict) -> None:

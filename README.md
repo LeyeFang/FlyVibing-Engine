@@ -7,7 +7,7 @@
 **Language:** English | [简体中文](Doc/README.zh-CN.md)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Release: 1.1.0](https://img.shields.io/badge/release-1.1.0-2ea44f.svg)](CHANGELOG.md)
+[![Release: 1.2.0](https://img.shields.io/badge/release-1.2.0-2ea44f.svg)](CHANGELOG.md)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D4.svg)](#quick-try)
 
 FlyVibingEngine is an experimental-paradigm engine and visual editor built around two ideas:

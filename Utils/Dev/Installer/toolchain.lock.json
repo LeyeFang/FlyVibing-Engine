@@ -1,17 +1,17 @@
 {
   "_comment": "引擎 ↔ 工具链 版本锁定。发布时两边必须与此文件一致；build_installer 会在不一致时打印 WARNING。",
   "_guard": "Test/Application/Core/test_toolchain_lock.py 校验本文件与 pyproject 的 engine version 一致",
-  "engine_version": "1.1.0",
-  "toolchain_version": "0.8.0",
-  "toolchain_commit": "39c1774",
+  "engine_version": "1.2.0",
+  "toolchain_version": "0.9.0",
+  "toolchain_commit": "9d165d9",
   "packages": {
-    "engine-editor-mcp": "0.8.0",
-    "flyvibing-extension-kit": "0.1.1",
-    "flyvibing-node-editor": "0.1.1"
+    "engine-editor-mcp": "0.9.0",
+    "flyvibing-extension-kit": "0.2.0",
+    "flyvibing-node-editor": "0.2.0"
   },
-  "locked_at": "2026-11-10",
+  "locked_at": "2026-12-15",
   "notes": [
-    "引擎 1.1.0 的编辑器 MCP / 节点编辑器工具链 = 工具仓 0.8.0（含端口台账、instance.info/describe、测试选测）。",
-    "工具仓 0.9+ 若改了 op 契约或文档契约，必须先升本文件并在 CHANGELOG 里写明兼容性。"
+    "引擎 1.2.0 配套工具链 = 工具仓 0.9.0（85 核心 op，含 perf.profile/phases、path.roots、extension.docs/reload/rescan、离线 node-editor query/patch/sim、extension-kit scaffold + --json 审查与 extension-dev skill、benchy L0-L3 评测）。",
+    "工具仓 0.10+ 若改了 op 契约或文档契约，必须先升本文件并在 CHANGELOG 里写明兼容性。"
   ]
 }

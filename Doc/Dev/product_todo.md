@@ -23,7 +23,7 @@
 | 包扩展点（44 处核心硬编码）+ 加载期扩展文档注入 | **已完成（Phase A）** | 44 → 0 全部清零（`pin_visibility` / `has_widget` / `constraints` / `node_widgets.py` + `ExtensionDocsRegistry` / `extension.docs` L0/L1）；棘轮 `Test/Application/Core/test_extension_coupling_inventory.py` 已锁死为 0，详见 `roadmap_1.2.md §6.3` |
 | 通用 dry-run / runtime cleanup hook | 待办 | 核心 `GameRuntime` / `PlayerBootstrap` 不再直接知道具体设备/BCI 清理函数 |
 | 物理独立包与 SDK 生态 | 规划中 | 仅保留 manifest 发现路径，补 `SDK/stubs/` + `SDK/ext-template/`（见 `ecosystem_plan.md`） |
-| 用户目录扩展导出支持 | 待办 | `%APPDATA%/FlyVibingEngine/extensions` 目前导出会被“非 `Application/Functions`”拦截，需单独立项打通 |
+| 用户目录扩展导出支持 | **已完成（1.2.0）** | `%APPDATA%/FlyVibingEngine/extensions` / `FVE_EXTENSIONS_DIR` 已支持自动打包至成品 `Application/Functions/<ExtDir>/`（含 `export: false`、`VendorDirs` 过滤、重名拦截与 `python.runtime` 契约校验）；守卫 `Test/Application/Editor/test_export_user_extension.py` |
 | 仓库示例场景旧 `pin_ids` | 低优先 | `--dry-run` 会对仓库内旧场景副本报 `missing_pin`（PIE/导出会自动自愈，不阻断运行） |
 | `test_bci_empty_data` 归档清理 | 待办 | 仍留在本地归档，待确认迁回或彻底淘汰 |
 
@@ -45,10 +45,10 @@
 
 | 编号 / 主题 | 状态 | 要点与验收目标 |
 |---|---|---|
-| **P0-C** 远程/SSH 窗口创建 | 暂缓（Must #1） | 保护链与 `Utils/Dev/display_diag.py` 已落地；仍待：**真实 SSH 会话复测**、将 `display_diag --json` 收进 issue 模板 |
-| **P0-D** 编辑器 idle 占用 ~2 核 | 暂缓（Must #1） | 根因：`EditorHost` 未限逻辑帧（`logic_target_fps=0`）。修复：设 `logic_target_fps = 60` 或内联循环补 sleep；验收：idle < 100% 单核且帧率不降 |
-| **P0-E** 节点编辑器面板成本 | 暂缓（Must #1） | 160 节点面板可见 35 fps vs 隐藏 156 fps（21.5 ms/帧在绘制不在求值）。修复：① PIE 期间默认自动隐藏 ② 仅可见时 `_draw_*` ③ 视口裁剪；验收：PIE ≥ 120 fps |
-| **P0-F** `spd-io` 无条件启动与写并口 | 暂缓（Must #1） | **行为缺陷**：零设备场景也会拉起 `spd-io` 并对 LPT1/2/3 写 0。修复：扩展声明+钩子按场景节点按需懒启动、仅用并口时才复位、`MGE_DEVICE_IO=off` 逃生开关（详见 `thread_ownership_plan.md`） |
+| **P0-C** 远程/SSH 窗口创建 | **已结案（1.2.0 移除）** | 保护链与 `Utils/Dev/display_diag.py` 已落地并经实测确认无问题，移出待办 |
+| **P0-D** 编辑器 idle 占用 ~2 核 | **不修改（设计接受）** | 保持内联主循环交给系统调度，不人为加 sleep 限帧 |
+| **P0-E** 节点编辑器面板成本 | **移出 P0（1.2.x 低优）** | FrameSync 已默认解耦，160 节点同时展开属边界场景；后续按需做“开 PIE 自动折叠面板”即可 |
+| **P0-F** `spd-io` 无条件启动与写并口 | **已完成（1.2.0）** | `GameRuntime` 按场景节点图按需懒启动 `spd-io`、仅含并口节点时才复位 LPT1/2/3、新增 `FVE_DEVICE_IO`/`MGE_DEVICE_IO=off` 逃生开关；守卫 `Test/Application/Extensions/test_spd_lazy_start.py` |
 | **P0-H** `ctx.threads` 托管层 | **已完成（Phase A）** | `ExtensionThreadManager` / `ctx.threads`（`spawn_io`/`submit` + `{ext_id}:{name}` 归因 + 协作取消与孤儿释放 + AST 禁裸 spawn 守卫 R4）已落地并完成官方 3 处扩展迁移；守卫 `test_extension_threads.py` + `test_thread_boundary.py` |
 | 并发矩阵与确定性压测 | 待办 | 共享注册表（`SceneManager`/`ThreadRegistry`/`Executor`）补读写锁矩阵与静态扫描、`test_registry_race.py`、`LiveCommandServer`/校验单任务槽竞态压测、`--stress N` |
 | 材质压力测试既存回归 | **暂缓（Must #1）** | `Test/Application/stress/test_material_cycle_stress.py`（`heavy` 档）`shift` 场景自 1.1.0 起出现 `bindFail=4`，待单独排查 |

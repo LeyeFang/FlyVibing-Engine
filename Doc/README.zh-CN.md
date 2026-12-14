@@ -7,7 +7,7 @@
 **语言：** [English](../README.md) | 简体中文
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../LICENSE)
-[![Release: 1.1.0](https://img.shields.io/badge/release-1.1.0-2ea44f.svg)](../CHANGELOG.md)
+[![Release: 1.2.0](https://img.shields.io/badge/release-1.2.0-2ea44f.svg)](../CHANGELOG.md)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D4.svg)](#快速体验)
 
 FlyVibingEngine 是一个围绕两大核心理念构建的实验范式引擎与可视化编辑器：

@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.2.0 — 2026-12-15
+
+> **工具链锁定**: `FlyVibing-User-And-Developer-Utils` **0.9.0**（见 `Utils/Dev/Installer/toolchain.lock.json`）。
+> **核心 op 规模**: **85**（三方契约 `LiveCommandServer` ↔ `ops.py` ↔ `ui_protocol.md §10` 同步）。
+
+### 简体中文
+
+- **架构解耦与 ZenGL 退场（Must 清零）**
+  - 彻底移除未覆盖维护的 `ZenGL` 后端代码、依赖与锁文件残留。
+  - `Core/Editor → Functions` 反向耦合从 44 处压降至 **0**（棘轮守卫 `test_extension_coupling_inventory.py` 锁死）；删除 `Core/DeviceRegistry.py`，设备逻辑别名台账迁回 `SerialParallelDevice`（v0.7.0）；`graph_rules` / `graph_constraints` / `node_widgets` 全部改为 pack 驱动扩展点；运行时禁止对扩展做硬 `import`（O9，`OptionalExtensions` 唯一接缝）。
+  - 新增 `ExtensionThreadManager`（`ctx.threads`：`spawn_io` / `submit` / 协作取消 / `{ext_id}:{name}` 归因），官方 3 处扩展全部迁入并上 AST 守卫。
+  - 新增 `ExtensionDocsRegistry`（`ctx.docs`）与 `extension.docs` Live op（L0/L1 渐进披露加载期扩展文档与规则）。
+- **扩展热重载、热发现与用户目录导出**
+  - 新增单扩展热重载 `extension.reload`（含 PIE / 原生二进制门禁、面板可见态恢复、节点重绑、Settings UI `Reload` 按钮）。
+  - 新增非破坏性增量热发现 `extension.rescan`（运行期发现新创建或更新的扩展，不打断已装载扩展），配合工具链 `flyvibing-scaffold` / `flyvibing-review --json` / `extension-dev` skill 打通 Agent 自构建扩展 P0 闭环。
+  - 打通**用户目录扩展导出**（`%APPDATA%/FlyVibingEngine/extensions` / `FVE_EXTENSIONS_DIR`）：场景用到的用户扩展自动打包至成品 `Application/Functions/<ExtDir>/`（遵守 `export: false`、`VendorDirs` 过滤、重名冲突拦截与 `python.runtime` 契约校验）。
+  - 扩展 Example 支持按 `Examples/` 目录层级展开多级级联子菜单；面板可见态与扩展启用态独立持久化。
+- **性能归因、PIE 解耦与按需设备 I/O**
+  - 新增分相性能分析器与 `perf.profile` / `perf.phases` ops。
+  - `FrameSync` 默认解耦（PIE 不再被编辑器 UI 帧率锁死；保留 `sim.play lockstep=true` 调试对照）。
+  - **`spd-io` 按需懒启动（P0-F）**：`GameRuntime` 启动前检查场景节点图，零设备场景不再启动 `spd-io`；纯串口场景不再触发 LPT1/2/3 并口归零；支持 `FVE_DEVICE_IO=off` / `MGE_DEVICE_IO=off` 逃生开关。
+- **路径宏、导出契约与实时干跑**
+  - 新增统一输出根 `DataPaths`、路径宏（`<EngineRoot>` / `<ProjectRoot>` / `<GameRoot>` / `<OutputRoot>`）与 `path.roots` op；导出产物强制校验 `python.runtime` 依赖契约并加载 manifest 声明的 node packs。
+  - 节点图新增实时干跑时基与 `SSVEP` 官方示例。
+- **内置 Agent 工作空间、编辑器主题与品牌**
+  - 新增内置 ACP Agent 工作空间雏形（`AgentPanel` 与 Turn-1 提示词）。
+  - 新增编辑器主题体系（`Themes.py`）、主题设置项与中英文 README 横版 Logo。
+
+### English
+
+- **Architecture Decoupling & ZenGL Removal**: Removed legacy `ZenGL` backend; reduced `Core/Editor → Functions` coupling from 44 to **0**; introduced `ctx.threads` managed extension threads, `ExtensionDocsRegistry` (`extension.docs` L0/L1), and `OptionalExtensions` runtime seam (O9).
+- **Extension Live Iteration & User-Dir Export**: Added `extension.reload` (single-extension hot reload), `extension.rescan` (non-disruptive live discovery for Agent self-building extensions), user-directory extension export (`FVE_EXTENSIONS_DIR` / `%APPDATA%/FlyVibingEngine/extensions`), and cascading `Examples/` submenus.
+- **Performance Attribution, PIE Decoupling & Lazy Device I/O**: Added `perf.profile` / `perf.phases`, decoupled PIE `FrameSync` by default (`lockstep=true` debug opt-in), and made `spd-io` start on demand based on scene node graphs with conditional LPT reset (`FVE_DEVICE_IO=off` escape hatch).
+- **Paths, Export Contract & Workspace**: Added `DataPaths` + path macros (`path.roots`), enforced `python.runtime` export contracts, added realtime dry-run timebase & `SSVEP` example, built-in ACP Agent workspace (`AgentPanel`), and editor themes (`Themes.py`).
+
+---
+
 ## 1.1.0 — 2026-11-10
 
 > **发布口径**: 1.1.0 此前只有 CHANGELOG 草稿（2026-11-05 批次），从未打 tag/出安装包；
